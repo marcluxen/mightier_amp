@@ -66,6 +66,7 @@ class TrackData {
         var data = json.decode(tracksJson);
         _tracksData =
             data.map<JamTrack>((json) => JamTrack.fromJson(json)).toList();
+        sortTracks();
 
         //read setlists
         exists = await _setlistsFile.exists();
@@ -102,12 +103,18 @@ class TrackData {
     }
   }
 
+  sortTracks() {
+    _tracksData.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
   addTrack(String file, String name, bool save) {
     _tracksData.add(JamTrack(
       name: name,
       path: file,
       uuid: _generateUuid(),
     ));
+    sortTracks();
     if (save) saveTracks();
   }
 

@@ -221,6 +221,7 @@ class _TracksPageState extends State<TracksPage>
         confirmColor: Theme.of(context).hintColor,
         onConfirm: (newName) {
           track.name = newName;
+          TrackData().sortTracks();
           TrackData().saveTracks();
           setState(() {});
         });
@@ -278,13 +279,12 @@ class _TracksPageState extends State<TracksPage>
   Future _processMediaList(List<String> urls) async {
     for (int i = 0; i < urls.length; i++) {
       await _processFileUrl(urls[i]);
-      //clear filter and scroll to bottom
+      //clear filter
       searchCtrl.text = "";
       setState(() {});
     }
     if (urls.isNotEmpty) {
       TrackData().saveTracks();
-      _scrollToNewSongs();
     }
   }
 
@@ -368,10 +368,9 @@ class _TracksPageState extends State<TracksPage>
           TrackData().addTrack(value[i].uri ?? "", name, false);
         }
         TrackData().saveTracks();
-        //clear filter and scroll to bottom
+        //clear filter
         searchCtrl.text = "";
         setState(() {});
-        _scrollToNewSongs();
       }
     });
   }
@@ -388,10 +387,9 @@ class _TracksPageState extends State<TracksPage>
           TrackData().addTrack(value[i].url, name, false);
         }
         TrackData().saveTracks();
-        //clear filter and scroll to bottom
+        //clear filter
         searchCtrl.text = "";
         setState(() {});
-        _scrollToNewSongs();
       }
     });
   }
@@ -408,18 +406,11 @@ class _TracksPageState extends State<TracksPage>
           TrackData().addTrack(value[i].url, name, false);
         }
         TrackData().saveTracks();
-        //clear filter and scroll to bottom
+        //clear filter
         searchCtrl.text = "";
         setState(() {});
-        _scrollToNewSongs();
       }
     });
-  }
-
-  void _scrollToNewSongs() async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    scrollController.animateTo(scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 300), curve: Curves.easeInCubic);
   }
 
   @override
