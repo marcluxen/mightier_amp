@@ -165,6 +165,7 @@ class AudioPickerPlugin: FlutterPlugin, MethodCallHandler, ActivityAware {
             metadataRetriever.setDataSource(context, uri)
             metadataMap["title"] = metadataRetriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
             metadataMap["artist"] = metadataRetriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+            metadataMap["album"] = metadataRetriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
         } catch (e: Exception) {
             Log.e(TAG, "Error retrieving audio metadata: ${e.message}")
             e.printStackTrace()

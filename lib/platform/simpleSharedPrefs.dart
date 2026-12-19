@@ -26,6 +26,7 @@ class SettingsKeys {
   static const String tempoTrainerChangeMode = "trainerChangeMode";
   static const String tempoTrainerChangeUnits = "trainerChangeUnits";
   static const String trackGain = "jamTracksGain";
+  static const String trackSort = "jamTracksSort";
 }
 
 class SharedPrefs {

@@ -6,6 +6,9 @@ class JamTrack {
   String _path = "";
   String _name = "";
   String _uuid = "";
+  String _artist = "";
+  String _title = "";
+  String _album = "";
 
   bool _loopEnable = false;
   bool _useLoopPoints = false;
@@ -20,6 +23,9 @@ class JamTrack {
       {required path,
       required name,
       required uuid,
+      String artist = "",
+      String title = "",
+      String album = "",
       bool loopEnable = false,
       bool useLoopPoints = false,
       int loopTimes = 0,
@@ -29,6 +35,9 @@ class JamTrack {
     _path = path;
     _name = name;
     _uuid = uuid;
+    _artist = artist;
+    _title = title;
+    _album = album;
     _loopEnable = loopEnable;
     _useLoopPoints = useLoopPoints;
     _loopTimes = loopTimes;
@@ -41,6 +50,21 @@ class JamTrack {
   String get path => _path;
   set path(val) => _path = val;
   String get uuid => _uuid;
+
+  //tags from the file; for songs added before tags were kept, taken from the name
+  String get artist {
+    if (_artist.isNotEmpty) return _artist;
+    int i = _name.indexOf(" - ");
+    return i > 0 ? _name.substring(0, i) : "";
+  }
+
+  String get title {
+    if (_title.isNotEmpty) return _title;
+    int i = _name.indexOf(" - ");
+    return i > 0 ? _name.substring(i + 3) : _name;
+  }
+
+  String get album => _album;
 
   set name(value) => _name = value;
 
@@ -64,6 +88,9 @@ class JamTrack {
         name: json['name'] as String,
         path: json['path'] as String,
         uuid: json['uuid'] as String,
+        artist: json['artist'] ?? "",
+        title: json['title'] ?? "",
+        album: json['album'] ?? "",
         loopEnable: json['loop_enable'] ?? false,
         useLoopPoints: json['loop_use_points'] ?? false,
         loopTimes: json['loop_times'] ?? 0,
@@ -77,6 +104,9 @@ class JamTrack {
     data["path"] = _path;
     data["name"] = _name;
     data["uuid"] = _uuid;
+    data["artist"] = _artist;
+    data["title"] = _title;
+    data["album"] = _album;
     data["events"] = automation.toJson();
     data['loop_enable'] = _loopEnable;
     data['loop_use_points'] = _useLoopPoints;

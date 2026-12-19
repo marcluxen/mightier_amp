@@ -165,6 +165,8 @@ class _TracksPageState extends State<TracksPage>
     _showHiddenSources =
         SharedPrefs().getInt(SettingsKeys.hiddenSources, 0) != 0 || kDebugMode;
     querySongs();
+    //apply the saved sort choice
+    TrackData().sortTracks();
   }
 
   void querySongs() async {
@@ -305,6 +307,11 @@ class _TracksPageState extends State<TracksPage>
     await _processMediaList(path);
   }
 
+  String _tag(String? value) {
+    var v = value?.trim() ?? "";
+    return v == "<unknown>" ? "" : v;
+  }
+
   Future _processFileUrl(String path, {bool skipExisting = false}) async {
     SongModel? libSong;
 
@@ -335,16 +342,19 @@ class _TracksPageState extends State<TracksPage>
 
     String artist = "";
     String title = "";
+    String album = "";
     String trackName = "";
     String url = "";
     if (libSong != null) {
       artist = libSong.artist == null ? "" : libSong.artist!;
       title = libSong.title;
       url = libSong.uri ?? "";
+      album = _tag(libSong.album);
     } else {
       var meta = await AudioPicker().getMetadata(path);
       artist = meta["artist"]?.trim() ?? "";
       title = meta["title"]?.trim() ?? "";
+      album = _tag(meta["album"]);
       url = path;
     }
 
@@ -360,7 +370,8 @@ class _TracksPageState extends State<TracksPage>
 
     if (skipExisting && TrackData().tracks.any((t) => t.path == url)) return;
 
-    TrackData().addTrack(url, trackName, false);
+    TrackData().addTrack(url, trackName, false,
+        artist: artist, title: title, album: album);
   }
 
   void addFromMediaLibrary(BuildContext context) {
@@ -373,7 +384,10 @@ class _TracksPageState extends State<TracksPage>
           var name = value[i].artist != "<unknown>"
               ? "${value[i].artist} - ${value[i].title}"
               : value[i].title;
-          TrackData().addTrack(value[i].uri ?? "", name, false);
+          TrackData().addTrack(value[i].uri ?? "", name, false,
+              artist: _tag(value[i].artist),
+              title: value[i].title,
+              album: _tag(value[i].album));
         }
         TrackData().saveTracks();
         //clear filter
@@ -392,7 +406,8 @@ class _TracksPageState extends State<TracksPage>
       if (value is List<OnlineTrack>) {
         for (int i = 0; i < value.length; i++) {
           var name = "${value[i].artist} - ${value[i].title}";
-          TrackData().addTrack(value[i].url, name, false);
+          TrackData().addTrack(value[i].url, name, false,
+              artist: value[i].artist, title: value[i].title);
         }
         TrackData().saveTracks();
         //clear filter
@@ -411,7 +426,8 @@ class _TracksPageState extends State<TracksPage>
       if (value is List<OnlineTrack>) {
         for (int i = 0; i < value.length; i++) {
           var name = "${value[i].artist} - ${value[i].title}";
-          TrackData().addTrack(value[i].url, name, false);
+          TrackData().addTrack(value[i].url, name, false,
+              artist: value[i].artist, title: value[i].title);
         }
         TrackData().saveTracks();
         //clear filter
@@ -436,7 +452,28 @@ class _TracksPageState extends State<TracksPage>
         body: Column(
           children: [
             if (TrackData().tracks.isNotEmpty)
-              SearchTextField(controller: searchCtrl),
+              Row(
+                children: [
+                  Expanded(child: SearchTextField(controller: searchCtrl)),
+                  PopupMenuButton<int>(
+                    icon: const Icon(Icons.sort),
+                    tooltip: "Sort by",
+                    initialValue: TrackData().sortMode,
+                    onSelected: (mode) {
+                      TrackData().sortMode = mode;
+                      deselectAll();
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(
+                          value: TrackData.sortByArtist, child: Text("Artist")),
+                      PopupMenuItem(
+                          value: TrackData.sortByTitle, child: Text("Title")),
+                      PopupMenuItem(
+                          value: TrackData.sortByAlbum, child: Text("Album")),
+                    ],
+                  ),
+                ],
+              ),
             Expanded(
               child: ListTileTheme(
                 selectedTileColor: const Color.fromARGB(255, 9, 51, 116),

@@ -11,6 +11,7 @@ import 'package:path/path.dart' as path;
 import 'package:uuid/uuid.dart';
 
 import '../../platform/platformUtils.dart';
+import '../../platform/simpleSharedPrefs.dart';
 
 class TrackData {
   static final TrackData _storage = TrackData._();
@@ -103,16 +104,53 @@ class TrackData {
     }
   }
 
-  sortTracks() {
-    _tracksData.sort(
-        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  static const int sortByArtist = 0;
+  static const int sortByTitle = 1;
+  static const int sortByAlbum = 2;
+
+  int get sortMode => SharedPrefs().getInt(SettingsKeys.trackSort, sortByArtist);
+
+  set sortMode(int mode) {
+    SharedPrefs().setInt(SettingsKeys.trackSort, mode);
+    sortTracks();
+    _createAllTracksSetlist();
   }
 
-  addTrack(String file, String name, bool save) {
+  //empty values go last
+  int _compareText(String a, String b) {
+    if (a.isEmpty != b.isEmpty) return a.isEmpty ? 1 : -1;
+    return a.toLowerCase().compareTo(b.toLowerCase());
+  }
+
+  sortTracks() {
+    final mode = sortMode;
+    _tracksData.sort((a, b) {
+      int r = 0;
+      if (mode == sortByTitle) {
+        r = _compareText(a.title, b.title);
+        if (r == 0) r = _compareText(a.artist, b.artist);
+      } else if (mode == sortByAlbum) {
+        r = _compareText(a.album, b.album);
+        if (r == 0) r = _compareText(a.artist, b.artist);
+        if (r == 0) r = _compareText(a.title, b.title);
+      } else {
+        r = _compareText(a.artist, b.artist);
+        if (r == 0) r = _compareText(a.title, b.title);
+      }
+      if (r == 0) r = _compareText(a.name, b.name);
+      return r;
+    });
+  }
+
+  addTrack(String file, String name, bool save,
+      {String artist = "", String title = "", String album = ""}) {
     _tracksData.add(JamTrack(
       name: name,
       path: file,
       uuid: _generateUuid(),
+      artist: artist,
+      title: title,
+      album: album,
     ));
     sortTracks();
     if (save) saveTracks();
