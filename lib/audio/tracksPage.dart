@@ -333,7 +333,7 @@ class _TracksPageState extends State<TracksPage>
     }
     TrackData().saveSetlists();
     deselectAll();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(
         content: Text("${tracks.length} added to ${setlist.name}"),
         duration: const Duration(seconds: 2)));
   }
