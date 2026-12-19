@@ -14,6 +14,7 @@ import '../platform/platformUtils.dart';
 import '../platform/simpleSharedPrefs.dart';
 import 'audioEditor.dart';
 import 'models/jamTrack.dart';
+import 'models/setlist.dart';
 import 'online_sources/YoutubeSource.dart';
 import 'online_sources/onlineTrack.dart';
 import 'trackdata/trackData.dart';
@@ -257,6 +258,86 @@ class _TracksPageState extends State<TracksPage>
     );
   }
 
+    void playTrack(JamTrack track) {
+    final player = SetlistPlayerState.instance();
+    final all = TrackData().allTracks;
+    final i = all.items.indexWhere((e) => e.trackUuid == track.uuid);
+    if (i < 0) return;
+    if (player.setlist != all) player.openSetlist(all);
+    player.openTrack(i);
+  }
+
+  void addSelectedToSetlist(BuildContext context) {
+    final tracks = [
+      for (final i in selected.keys) TrackData().tracks[i],
+    ];
+    showDialog<Object>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            const Expanded(child: Text("Add to setlist")),
+            IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.of(context).pop()),
+          ],
+        ),
+        contentPadding: const EdgeInsets.only(top: 10, bottom: 10),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.add),
+                title: const Text("New setlist"),
+                onTap: () => Navigator.of(context).pop(true),
+              ),
+              for (final setlist in TrackData().setlists)
+                ListTile(
+                  title: Text(setlist.name),
+                  onTap: () => Navigator.of(context).pop(setlist),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ).then((choice) {
+      if (choice == null) return;
+      if (choice is Setlist) {
+        _addTracksToSetlist(choice, tracks);
+      } else {
+        AlertDialogs.showInputDialog(this.context,
+            title: "New Setlist",
+            description: "Create new setlist",
+            cancelButton: "Cancel",
+            confirmButton: "Create",
+            value: "New Setlist",
+            validation: (name) {
+              return name.isNotEmpty && TrackData().findSetlist(name) == null;
+            },
+            validationErrorMessage: "A setlist with this name already exists",
+            confirmColor: Theme.of(this.context).hintColor,
+            onConfirm: (name) {
+              TrackData().addSetlist(name);
+              final created = TrackData().findSetlist(name);
+              if (created != null) _addTracksToSetlist(created, tracks);
+            });
+      }
+    });
+  }
+
+  void _addTracksToSetlist(Setlist setlist, List<JamTrack> tracks) {
+    for (final track in tracks) {
+      setlist.addTrack(track);
+    }
+    TrackData().saveSetlists();
+    deselectAll();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text("${tracks.length} added to ${setlist.name}"),
+        duration: const Duration(seconds: 2)));
+  }
+
   void deleteSelected(BuildContext context) {
     AlertDialogs.showConfirmDialog(context,
         title: "Confirm",
@@ -496,27 +577,31 @@ class _TracksPageState extends State<TracksPage>
                             !track.album.toLowerCase().contains(filter)) {
                           return const SizedBox();
                         }
-                        return ListTile(
-                          contentPadding: const EdgeInsets.only(left: 12),
-                          selected:
-                              multiselectMode && selected.containsKey(index),
-                          title: Text(track.name),
-                          subtitle:
-                              track.album.isEmpty ? null : Text(track.album),
+                        return InkWell(
                           onTap: () {
                             if (multiselectMode) {
                               multiselectHandler(index);
                               return;
                             }
                             if (widget.selectorOnly) {
-                              widget.onSelectedTrack
-                                  ?.call(TrackData().tracks[index]);
+                              widget.onSelectedTrack?.call(track);
                             } else {
-                              editTrack(context, TrackData().tracks[index]);
+                              playTrack(track);
                             }
                           },
+                          onDoubleTap: (multiselectMode || widget.selectorOnly)
+                              ? null
+                              : () => editTrack(context, track),
                           onLongPress: () => multiselectHandler(index),
-                          trailing: createTrailingWidget(context, index),
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.only(left: 12),
+                            selected:
+                                multiselectMode && selected.containsKey(index),
+                            title: Text(track.name),
+                            subtitle:
+                                track.album.isEmpty ? null : Text(track.album),
+                            trailing: createTrailingWidget(context, index),
+                          ),
                         );
                       },
                     ),
@@ -528,7 +613,29 @@ class _TracksPageState extends State<TracksPage>
         ),
         floatingActionButton: (widget.selectorOnly)
             ? null
-            : FloatingActionBubble(
+            : multiselectMode
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FloatingActionButton.extended(
+                        heroTag: "addToSetlist",
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                        icon: const Icon(Icons.playlist_add),
+                        label: const Text("Add to setlist"),
+                        onPressed: () => addSelectedToSetlist(context),
+                      ),
+                      const SizedBox(width: 12),
+                      FloatingActionButton(
+                        heroTag: "deleteTracks",
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                        onPressed: () => deleteSelected(context),
+                        child: const Icon(Icons.delete),
+                      ),
+                    ],
+                  )
+                : FloatingActionBubble(
                 // Menu items
                 items: _bubbles(context),
 
