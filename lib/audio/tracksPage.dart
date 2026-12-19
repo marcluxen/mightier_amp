@@ -489,17 +489,20 @@ class _TracksPageState extends State<TracksPage>
                       itemCount: TrackData().tracks.length,
                       padding: const EdgeInsets.only(bottom: 90),
                       itemBuilder: (context, index) {
+                        final track = TrackData().tracks[index];
                         if (filter != "" &&
-                            !TrackData()
-                                .tracks[index]
-                                .name
-                                .toLowerCase()
-                                .contains(filter)) return const SizedBox();
+                            !track.name.toLowerCase().contains(filter) &&
+                            !track.artist.toLowerCase().contains(filter) &&
+                            !track.album.toLowerCase().contains(filter)) {
+                          return const SizedBox();
+                        }
                         return ListTile(
                           contentPadding: const EdgeInsets.only(left: 12),
                           selected:
                               multiselectMode && selected.containsKey(index),
-                          title: Text(TrackData().tracks[index].name),
+                          title: Text(track.name),
+                          subtitle:
+                              track.album.isEmpty ? null : Text(track.album),
                           onTap: () {
                             if (multiselectMode) {
                               multiselectHandler(index);
