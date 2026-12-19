@@ -14,6 +14,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.media.MediaMetadataRetriever
 import java.io.File.separator
@@ -26,6 +27,8 @@ class AudioPickerPlugin: FlutterPlugin, MethodCallHandler, ActivityAware {
     companion object {
         private const val CHANNEL_NAME = "audio_picker"
         private const val REQUEST_CODE = 0x2324
+        private const val FOLDER_REQUEST_CODE = 0x2325
+        private val AUDIO_EXTENSIONS = listOf("mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma")
         private const val TAG = "AudioPicker"
         private var pendingResult: Result? = null
     }
@@ -70,6 +73,10 @@ class AudioPickerPlugin: FlutterPlugin, MethodCallHandler, ActivityAware {
                 pendingResult = result
                 openAudioPicker(true)
             }
+            "pick_folder" -> {
+                pendingResult = result
+                openFolderPicker()
+            }
             "get_metadata" -> {
                 pendingResult = result
                 val uriString = call.argument<String>("uri")
@@ -103,6 +110,53 @@ class AudioPickerPlugin: FlutterPlugin, MethodCallHandler, ActivityAware {
         }
     }
 
+    private fun openFolderPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        activity?.let {
+            if (intent.resolveActivity(it.packageManager) != null) {
+                it.startActivityForResult(intent, FOLDER_REQUEST_CODE)
+            } else {
+                pendingResult?.error(TAG, "Can't find a valid activity to handle the request.", null)
+            }
+        } ?: run {
+            pendingResult?.error(TAG, "Activity is not available", null)
+        }
+    }
+
+    private fun collectAudio(treeUri: Uri, parentDocId: String, out: ArrayList<String>) {
+        val ctx = context ?: return
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME
+        )
+        ctx.contentResolver.query(childrenUri, columns, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val mime = c.getString(1) ?: ""
+                val name = c.getString(2) ?: ""
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    collectAudio(treeUri, id, out)
+                } else if (mime.startsWith("audio/") ||
+                    AUDIO_EXTENSIONS.contains(name.substringAfterLast('.', "").lowercase())) {
+                    val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+                    FileUtils.getPath(ctx, docUri)?.let { out.add(it) }
+                }
+            }
+        }
+    }
+
+    private fun handleFolderResult(treeUri: Uri) {
+        val list = ArrayList<String>()
+        try {
+            collectAudio(treeUri, DocumentsContract.getTreeDocumentId(treeUri), list)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error reading folder: ${e.message}")
+        }
+        runOnUiThread(list, true)
+    }
+
     private fun getAudioMetadata(uri: Uri, context: Context) {
         val metadataRetriever = MediaMetadataRetriever()
         val metadataMap = HashMap<String, String?>()
@@ -121,6 +175,15 @@ class AudioPickerPlugin: FlutterPlugin, MethodCallHandler, ActivityAware {
     }
 
     private fun handleActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == FOLDER_REQUEST_CODE) {
+            val treeUri = data?.data
+            if (resultCode == Activity.RESULT_OK && treeUri != null) {
+                Thread { handleFolderResult(treeUri) }.start()
+            } else {
+                pendingResult?.success(null)
+            }
+            return true
+        }
         if (requestCode != REQUEST_CODE) return false
 
         when (resultCode) {

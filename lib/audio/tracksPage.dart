@@ -276,9 +276,10 @@ class _TracksPageState extends State<TracksPage>
     });
   }
 
-  Future _processMediaList(List<String> urls) async {
+  Future _processMediaList(List<String> urls,
+      {bool skipExisting = false}) async {
     for (int i = 0; i < urls.length; i++) {
-      await _processFileUrl(urls[i]);
+      await _processFileUrl(urls[i], skipExisting: skipExisting);
       //clear filter
       searchCtrl.text = "";
       setState(() {});
@@ -294,12 +295,17 @@ class _TracksPageState extends State<TracksPage>
     await _processMediaList(path);
   }
 
+  void addFromFolder() async {
+    var paths = await AudioPicker().pickFolder();
+    await _processMediaList(paths, skipExisting: true);
+  }
+
   void addFromIosFile() async {
     var path = await AudioPicker().pickAudioFiles();
     await _processMediaList(path);
   }
 
-  Future _processFileUrl(String path) async {
+  Future _processFileUrl(String path, {bool skipExisting = false}) async {
     SongModel? libSong;
 
     if (PlatformUtils.isAndroid &&
@@ -351,6 +357,8 @@ class _TracksPageState extends State<TracksPage>
     if (trackName.isEmpty) {
       trackName = Uri.decodeComponent(basenameWithoutExtension(path));
     }
+
+    if (skipExisting && TrackData().tracks.any((t) => t.path == url)) return;
 
     TrackData().addTrack(url, trackName, false);
   }
@@ -550,6 +558,18 @@ class _TracksPageState extends State<TracksPage>
           }
         },
       ),
+      if (PlatformUtils.isAndroid)
+        Bubble(
+          title: "Add Folder",
+          iconColor: Colors.white,
+          bubbleColor: Colors.blue,
+          icon: Icons.folder_open,
+          titleStyle: const TextStyle(fontSize: 16, color: Colors.white),
+          onPress: () {
+            _animationController.reverse();
+            addFromFolder();
+          },
+        ),
       //Floating action menu item
       Bubble(
         title: "File Browser",

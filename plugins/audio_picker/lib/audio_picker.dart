@@ -46,6 +46,12 @@ class AudioPicker {
     return [];
   }
 
+  Future<List<String>> pickFolder() async {
+    final paths = await _channel.invokeMethod('pick_folder');
+    if (paths != null) return List<String>.from(paths);
+    return [];
+  }
+
   Future<List<String>> pickAudioFiles() async {
     final absolutePath =
         await _channel.invokeMethod('pick_audio_file_multiple');
