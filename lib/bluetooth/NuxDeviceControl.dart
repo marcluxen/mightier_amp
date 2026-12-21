@@ -2,6 +2,7 @@
 // This code is licensed under MIT license (see LICENSE.md for details)
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mighty_plug_manager/bluetooth/devices/NuxMighty8BT.dart';
@@ -9,6 +10,8 @@ import 'package:mighty_plug_manager/bluetooth/devices/NuxMighty8BTMk2.dart';
 import 'package:mighty_plug_manager/platform/simpleSharedPrefs.dart';
 import 'package:mighty_plug_manager/utilities/list_extenstions.dart';
 import 'package:undo/undo.dart';
+
+import '../audio/setlist_player/setlistPlayerState.dart';
 
 import 'bleMidiHandler.dart';
 
@@ -225,7 +228,25 @@ class NuxDeviceControl extends ChangeNotifier {
     }
   }
 
+  //the sound as it was when it was loaded or saved
+  String? _savedSound;
+
+  void markSoundSaved() {
+    _savedSound = json.encode(device.presetToJson());
+    notifyListeners();
+  }
+
+  void markSoundUnsaved() {
+    _savedSound = "";
+    notifyListeners();
+  }
+
+  bool get hasUnsavedChanges => _savedSound == null
+      ? changes.canUndo
+      : _savedSound != json.encode(device.presetToJson());
+
   undoStackChanged() {
+    SetlistPlayerState.instance().userChangedSound();
     notifyListeners();
   }
 
@@ -233,6 +254,7 @@ class NuxDeviceControl extends ChangeNotifier {
     presetName = "";
     presetCategory = "";
     presetUUID = "";
+    _savedSound = null;
   }
 
   forceNotifyListeners() {

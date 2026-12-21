@@ -9,7 +9,7 @@ import 'package:mighty_plug_manager/UI/widgets/common/nestedWillPopScope.dart';
 import 'package:mighty_plug_manager/UI/widgets/common/searchTextField.dart';
 import 'package:mighty_plug_manager/audio/setlist_player/setlistPlayerState.dart';
 import 'package:mighty_plug_manager/audio/widgets/media_library/media_browse.dart';
-import 'package:path/path.dart';
+import 'package:path/path.dart' hide context;
 import '../platform/platformUtils.dart';
 import '../platform/simpleSharedPrefs.dart';
 import 'audioEditor.dart';
@@ -22,12 +22,14 @@ import 'widgets/online_source/search_screen.dart';
 
 class TracksPage extends StatefulWidget {
   final bool selectorOnly;
+  final VoidCallback? onOpenPlaylists;
   final Function(JamTrack)? onSelectedTrack;
   final Function(bool, Map<int, bool>)? multiSelectState;
 
   const TracksPage(
       {Key? key,
       this.selectorOnly = false,
+      this.onOpenPlaylists,
       this.onSelectedTrack,
       this.multiSelectState})
       : super(key: key);
@@ -105,7 +107,7 @@ class _TracksPageState extends State<TracksPage>
   void menuActions(BuildContext context, int action, JamTrack item) async {
     switch (action) {
       case 0: //edit
-        editTrack(context, item);
+        openSong(context, item);
         break;
       case 1: //rename
         renameTrack(context, item);
@@ -200,16 +202,6 @@ class _TracksPageState extends State<TracksPage>
     SetlistPlayerState.instance().stop();
   }
 
-  void editTrack(BuildContext context, JamTrack track) {
-    stopPlayer();
-    Navigator.of(context, rootNavigator: true)
-        .push(MaterialPageRoute(builder: (context) => AudioEditor(track)))
-        .then((value) {
-      //save track data
-      TrackData().saveTracks();
-    });
-  }
-
   void renameTrack(BuildContext context, JamTrack track) {
     AlertDialogs.showInputDialog(context,
         title: "Rename",
@@ -238,7 +230,7 @@ class _TracksPageState extends State<TracksPage>
           selected.containsKey(index)
               ? Icons.check_circle
               : Icons.brightness_1_outlined,
-          color: selected.containsKey(index) ? null : Colors.grey[800],
+          color: selected.containsKey(index) ? null : Colors.grey,
         ),
       );
     }
@@ -258,7 +250,8 @@ class _TracksPageState extends State<TracksPage>
     );
   }
 
-    void playTrack(JamTrack track) {
+  void playTrack(JamTrack track) async {
+    if (!await confirmSongSounds(context, track)) return;
     final player = SetlistPlayerState.instance();
     final all = TrackData().allTracks;
     final i = all.items.indexWhere((e) => e.trackUuid == track.uuid);
@@ -465,6 +458,11 @@ class _TracksPageState extends State<TracksPage>
               Row(
                 children: [
                   Expanded(child: SearchTextField(controller: searchCtrl)),
+                  if (widget.onOpenPlaylists != null)
+                    TextButton.icon(
+                        onPressed: widget.onOpenPlaylists,
+                        icon: const Icon(Icons.queue_music),
+                        label: const Text("Playlists")),
                   PopupMenuButton<int>(
                     icon: const Icon(Icons.sort),
                     tooltip: "Sort by",
@@ -516,7 +514,7 @@ class _TracksPageState extends State<TracksPage>
                           },
                           onDoubleTap: (multiselectMode || widget.selectorOnly)
                               ? null
-                              : () => editTrack(context, track),
+                              : () => openSong(context, track),
                           onLongPress: () => multiselectHandler(index),
                           child: ListTile(
                             contentPadding: const EdgeInsets.only(left: 12),

@@ -28,14 +28,6 @@ class AutomationController {
   List<AutomationEvent> get events => automation.events;
   AutomationEvent get initialEvent => automation.initialEvent;
 
-  bool get presetChangeEventsAvailable {
-    if (_presetChangeBypass) return false;
-    for (var event in events) {
-      if (event.type == AutomationEventType.preset) return true;
-    }
-    return false;
-  }
-
   //optimisation for searching for the next event
   int _nextEvent = 0;
   int _positionReport = 0;
@@ -270,6 +262,8 @@ class AutomationController {
   }
 
   void rewind() {
+    //starting the song again brings its own sounds back
+    _presetChangeBypass = false;
     _currentLoop = 0;
     seek(const Duration(seconds: 0));
   }

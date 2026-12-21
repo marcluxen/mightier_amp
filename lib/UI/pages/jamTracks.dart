@@ -27,9 +27,7 @@ class JamTracks extends StatefulWidget {
 }
 
 class _JamTracksState extends State<JamTracks>
-    with TickerProviderStateMixin, AutomaticKeepAliveClientMixin<JamTracks> {
-  late TabController cntrl;
-
+    with AutomaticKeepAliveClientMixin<JamTracks> {
   final SetlistPlayerState playerState = SetlistPlayerState.instance();
   Permission? _mediaPermission;
   @override
@@ -51,12 +49,6 @@ class _JamTracksState extends State<JamTracks>
       _mediaPermission = Permission.storage;
     }
 
-    cntrl = TabController(length: 2, vsync: this);
-
-    cntrl.addListener(() {
-      if (cntrl.index == 1) setState(() {});
-    });
-
     PresetsStorage().waitLoading().then((value) {
       TrackData().waitLoading().then((value) {
         if (mounted) setState(() {});
@@ -69,7 +61,6 @@ class _JamTracksState extends State<JamTracks>
   @override
   void dispose() {
     super.dispose();
-    cntrl.dispose();
     playerState.removeListener(onPlayerStateChange);
   }
 
@@ -81,10 +72,6 @@ class _JamTracksState extends State<JamTracks>
     var innerContext = JamTracks.jamtracksNavigator.currentContext!;
 
     return Setlists(
-      onAllTracksSelect: () {
-        Navigator.pushNamed(innerContext, '/setlist',
-            arguments: SetlistArguments(TrackData().allTracks, true));
-      },
       onSetlistSelect: (setlist) {
         Navigator.pushNamed(innerContext, '/setlist',
                 arguments: SetlistArguments(setlist, false))
@@ -100,24 +87,20 @@ class _JamTracksState extends State<JamTracks>
         if (settings.name == '/') {
           return MaterialPageRoute(
             builder: (context) {
-              return Column(
-                children: [
-                  TabBar(
-                    tabs: const [Tab(text: "Songs"), Tab(text: "Playlists")],
-                    controller: cntrl,
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      controller: cntrl,
-                      children: [
-                        const TracksPage(),
-                        showSetlists(),
-                      ],
-                    ),
-                  ),
-                ],
+              return TracksPage(
+                onOpenPlaylists: () => JamTracks.jamtracksNavigator.currentState
+                    ?.pushNamed('/playlists'),
               );
             },
+          );
+        } else if (settings.name == "/playlists") {
+          return MaterialPageRoute(
+            builder: (context) => Scaffold(
+              appBar: AppBar(
+                  backgroundColor: Colors.grey[850],
+                  title: const Text("Playlists")),
+              body: showSetlists(),
+            ),
           );
         } else if (settings.name == "/setlist") {
           return MaterialPageRoute(

@@ -57,9 +57,7 @@ class _SetlistPlayerState extends State<SetlistPlayer> {
   Widget? createTitle() {
     return MarqueeText(
       text: TextSpan(
-          text: playerState.setlist?.items[playerState.currentTrack]
-                  .trackReference?.name ??
-              "No song"),
+          text: playerState.currentSong?.name ?? "No song"),
       speed: 20,
     );
   }
@@ -391,9 +389,7 @@ class SetlistMiniPlayerState extends State<SetlistMiniPlayer> {
   Widget? createTitle() {
     return MarqueeText(
       text: TextSpan(
-          text: playerState.setlist?.items[playerState.currentTrack]
-                  .trackReference?.name ??
-              "No song"),
+          text: playerState.currentSong?.name ?? "No song"),
       speed: 20,
     );
   }

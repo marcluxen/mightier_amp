@@ -12,21 +12,37 @@ import 'package:mighty_plug_manager/UI/theme.dart';
 import 'package:mighty_plug_manager/UI/widgets/common/nestedWillPopScope.dart';
 import 'package:mighty_plug_manager/audio/automationController.dart';
 import 'package:mighty_plug_manager/audio/online_sources/sourceResolver.dart';
-import 'package:mighty_plug_manager/audio/widgets/presetsPanel.dart';
 import 'package:mighty_plug_manager/bluetooth/NuxDeviceControl.dart';
 import 'package:mighty_plug_manager/bluetooth/devices/NuxDevice.dart';
 import 'package:mighty_plug_manager/platform/simpleSharedPrefs.dart';
-import 'package:page_view_indicators/circle_page_indicator.dart';
 
+import '../UI/popups/selectPreset.dart';
+import '../UI/popups/unsavedChanges.dart';
 import 'models/jamTrack.dart';
 import 'models/trackAutomation.dart';
 import 'models/waveform_data.dart';
 import 'widgets/eventEditor.dart';
 import 'widgets/loopPanel.dart';
 import 'widgets/painted_waveform.dart';
+import 'setlist_player/setlistPlayerState.dart' show SetlistPlayerState;
+import 'trackdata/trackData.dart';
+import 'widgets/soundsPanel.dart';
 import 'widgets/speedPanel.dart';
 
-enum EditorState { play, insert, duplicateInsert, insertLoop1, insertLoop2 }
+enum EditorState { play, insertLoop1, insertLoop2 }
+
+///Opens the song to edit its sounds, loop and speed
+Future<void> openSong(BuildContext context, JamTrack track) async {
+  SetlistPlayerState.instance().stop();
+  await Navigator.of(context, rootNavigator: true)
+      .push(MaterialPageRoute(builder: (context) => AudioEditor(track)));
+  TrackData().saveTracks();
+}
+
+///A song with its own sounds replaces the current sound when it plays.
+///Returns false if the user wants to keep the current one.
+Future<bool> confirmSongSounds(BuildContext context, JamTrack track) async =>
+    !track.automation.hasSounds || await confirmUnsavedChanges(context);
 
 class AudioEditor extends StatefulWidget {
   final JamTrack track;
@@ -35,16 +51,13 @@ class AudioEditor extends StatefulWidget {
   State createState() => _AudioEditorState();
 }
 
-class _AudioEditorState extends State<AudioEditor> {
+class _AudioEditorState extends State<AudioEditor>
+    with SingleTickerProviderStateMixin {
   WaveformData? wfData;
   AudioWaveformDecoder decoder = AudioWaveformDecoder();
   late AutomationController automation;
 
-  final controller = PageController(
-    initialPage: 0,
-  );
-
-  final _currentPageNotifier = ValueNotifier<int>(0);
+  late final TabController controller = TabController(length: 3, vsync: this);
 
   NuxDevice device = NuxDeviceControl.instance().device;
 
@@ -57,10 +70,8 @@ class _AudioEditorState extends State<AudioEditor> {
 
   //stuff for inserting
   EditorState state = EditorState.play;
-  dynamic selectedPreset;
-  AutomationEvent? duplicatedEvent;
-
-  AutomationEventType showType = AutomationEventType.preset;
+  //which markers are on the song, none for the speed
+  AutomationEventType? showType = AutomationEventType.preset;
 
   String _resolvedPath = "";
 
@@ -86,23 +97,28 @@ class _AudioEditorState extends State<AudioEditor> {
     //automation.eventStream.listen(eventUpdate);
 
     controller.addListener(() {
-      if (controller.page == null) return;
-      double p = controller.page!;
-      if (p == p.round()) {
-        debugPrint(p.round().toString());
-        switch (p.round()) {
-          case 0:
-            showType = AutomationEventType.preset;
-            break;
-          case 1:
-            showType = AutomationEventType.loop;
-            break;
-          case 2:
-            break;
-        }
-        setState(() {});
-      }
+      if (controller.indexIsChanging) return;
+      showType = switch (controller.index) {
+        0 => AutomationEventType.preset,
+        1 => AutomationEventType.loop,
+        _ => null,
+      };
+      automation.selectedEvent = null;
+      setState(() {});
     });
+    //the name of the current preset is on the screen
+    NuxDeviceControl.instance().presetNameNotifier.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    NuxDeviceControl.instance().presetNameNotifier.removeListener(_refresh);
+    controller.dispose();
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
   }
 
   Future decodeAudio(String path) async {
@@ -122,12 +138,12 @@ class _AudioEditorState extends State<AudioEditor> {
         return false;
       }
       wfData!.setUpdate();
-      setState(() {});
+      _refresh();
       return true;
     }, () {
       //final update
       wfData!.setReady();
-      setState(() {});
+      _refresh();
       freeDecoder();
     });
   }
@@ -147,6 +163,7 @@ class _AudioEditorState extends State<AudioEditor> {
   }
 
   void playPositionUpdate(Duration position) {
+    if (!mounted) return;
     setState(() {
       var posMs = max(position.inMilliseconds - latency, 0);
       currentSample = (decoder.samples.length *
@@ -157,7 +174,7 @@ class _AudioEditorState extends State<AudioEditor> {
 
   void playerStateUpdate(PlayerState state) {
     //just refresh state so the play button is correct
-    setState(() {});
+    _refresh();
   }
 
   void timingData(double samplesPerPixel, double msPerSample) {
@@ -196,17 +213,59 @@ class _AudioEditorState extends State<AudioEditor> {
     setState(() {});
   }
 
-  void editEvent(AutomationEvent event, bool noneOption) {
-    var editor = EventEditor(event: event, noneOption: noneOption);
-    editor.buildDialog(context).then((value) {
-      setState(() {});
-    });
+  ///What you hear at this moment, Bluetooth delay taken into account
+  Duration get _spot {
+    final position = automation.player.position.inMilliseconds;
+    return Duration(milliseconds: max(position - latency, 0));
   }
 
-  void duplicateEvent(AutomationEvent event) {
-    state = EditorState.duplicateInsert;
-    duplicatedEvent = event;
-    setState(() {});
+  String _time(Duration d) => SetlistPlayerState.instance().getMMSS(d);
+
+  void editMarker(AutomationEvent event) {
+    if (event.type != AutomationEventType.preset) return;
+    final isStart = event == automation.initialEvent;
+    EventEditor(
+      event: event,
+      noneOption: isStart,
+      title:
+          isStart ? "Sound at the start" : "Sound at ${_time(event.eventTime)}",
+      onDelete: isStart ? null : () => automation.removeEvent(event),
+    ).buildDialog(context).then((value) => _refresh());
+  }
+
+  void chooseSound() async {
+    //stay at this spot while choosing
+    await automation.player.pause();
+    if (!mounted) return;
+    final preset = await showDialog(
+      context: context,
+      builder: (context) =>
+          SelectPresetDialog().buildDialog(context, noneOption: false),
+    );
+    if (preset == null || !mounted) return;
+    if (!await confirmUnsavedChanges(context)) return;
+    if (device.isPresetSupported(preset)) device.presetFromJson(preset, null);
+    _refresh();
+  }
+
+  void setSoundHere() {
+    final uuid = NuxDeviceControl.instance().presetUUID;
+    final spot = _spot;
+
+    //one marker per spot: replace the one that is already there
+    const near = 500;
+    AutomationEvent? event;
+    if (spot.inMilliseconds < near) {
+      event = automation.initialEvent;
+    } else {
+      for (final e in automation.events) {
+        if (e.type == AutomationEventType.preset &&
+            (e.eventTime - spot).inMilliseconds.abs() < near) event = e;
+      }
+    }
+    event ??= automation.addEvent(spot, AutomationEventType.preset);
+    event.setPresetUuid(uuid);
+    _refresh();
   }
 
   void useLoopPoints(bool enable) {
@@ -241,7 +300,16 @@ class _AudioEditorState extends State<AudioEditor> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text("Song editor"),
+          title: Text(widget.track.name,
+              maxLines: 3, style: const TextStyle(fontSize: 16)),
+          bottom: TabBar(
+            controller: controller,
+            tabs: const [
+              Tab(text: "Sounds"),
+              Tab(text: "Loop"),
+              Tab(text: "Speed"),
+            ],
+          ),
         ),
         body: Column(children: [
           Expanded(
@@ -256,6 +324,7 @@ class _AudioEditorState extends State<AudioEditor> {
                     onTimingData: timingData,
                     showType: showEventType(),
                     channelColors: device.presets[0].channelColorsList,
+                    onEventTap: editMarker,
                     onEventSelectionChanged: () {
                       setState(() {});
                     },
@@ -263,24 +332,6 @@ class _AudioEditorState extends State<AudioEditor> {
                       switch (state) {
                         case EditorState.play:
                           playFrom(sample);
-                          break;
-                        case EditorState.insert:
-                          setState(() {
-                            state = EditorState.play;
-                            automation
-                                .addEvent(
-                                    Duration(milliseconds: sampleToMs(sample)),
-                                    AutomationEventType.preset)
-                                .setPresetUuid(selectedPreset["uuid"]);
-                          });
-                          break;
-                        case EditorState.duplicateInsert:
-                          if (duplicatedEvent == null) break;
-                          setState(() {
-                            state = EditorState.play;
-                            automation.addEventFromOther(duplicatedEvent!,
-                                Duration(milliseconds: sampleToMs(sample)));
-                          });
                           break;
                         case EditorState.insertLoop1:
                           setState(() {
@@ -305,11 +356,11 @@ class _AudioEditorState extends State<AudioEditor> {
                   if (state != EditorState.play)
                     ColoredBox(
                         color: Colors.grey[700]!,
-                        child: const Padding(
-                          padding: EdgeInsets.all(8.0),
-                          child: Text(
-                            "Tap here to insert event",
-                          ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: Text(state == EditorState.insertLoop1
+                              ? "Tap where the loop starts"
+                              : "Tap where the loop ends"),
                         ))
                 ],
               )),
@@ -347,20 +398,24 @@ class _AudioEditorState extends State<AudioEditor> {
                 ),
               ),
               MaterialButton(
-                onPressed: stepLeft, //move event left
+                onPressed: automation.selectedEvent == null ? null : stepLeft,
                 height: 70,
-                child: const Icon(
+                child: Icon(
                   Icons.chevron_left,
-                  color: Colors.white,
+                  color: automation.selectedEvent == null
+                      ? Colors.grey[700]
+                      : Colors.white,
                   size: 60,
                 ),
               ),
               MaterialButton(
-                onPressed: stepRight, //move event left
+                onPressed: automation.selectedEvent == null ? null : stepRight,
                 height: 70,
-                child: const Icon(
+                child: Icon(
                   Icons.chevron_right,
-                  color: Colors.white,
+                  color: automation.selectedEvent == null
+                      ? Colors.grey[700]
+                      : Colors.white,
                   size: 60,
                 ),
               ),
@@ -372,31 +427,19 @@ class _AudioEditorState extends State<AudioEditor> {
                 index: state == EditorState.play ? 0 : 1,
                 alignment: Alignment.center,
                 children: [
-                  PageView(
+                  TabBarView(
                     controller: controller,
-                    onPageChanged: (int index) {
-                      _currentPageNotifier.value = index;
-
-                      //clear selected event
-                      automation.selectedEvent = null;
-                    },
+                    physics: const NeverScrollableScrollPhysics(),
                     children: [
-                      PresetsPanel(
-                          automation: automation,
-                          onDelete: () {
-                            if (automation.selectedEvent != null) {
-                              automation.removeEvent(automation.selectedEvent!);
-                            }
-                            setState(() {});
-                          },
-                          onEditEvent: editEvent,
-                          onDuplicateEvent: duplicateEvent,
-                          onSelectedPreset: (preset) {
-                            setState(() {
-                              selectedPreset = preset;
-                              state = EditorState.insert;
-                            });
-                          }),
+                      SoundsPanel(
+                        soundName: NuxDeviceControl.instance().presetName,
+                        position: _time(_spot),
+                        onChooseSound: chooseSound,
+                        onSetHere: wfData == null ||
+                                NuxDeviceControl.instance().presetUUID.isEmpty
+                            ? null
+                            : setSoundHere,
+                      ),
                       LoopPanel(
                         automation: automation,
                         onUseLoopPoints: useLoopPoints,
@@ -443,16 +486,6 @@ class _AudioEditorState extends State<AudioEditor> {
                   )
                 ],
               )),
-          Container(
-            height: 30,
-            alignment: Alignment.center,
-            child: state != EditorState.play
-                ? null
-                : CirclePageIndicator(
-                    itemCount: 3,
-                    currentPageNotifier: _currentPageNotifier,
-                  ),
-          )
         ]),
       ),
     );

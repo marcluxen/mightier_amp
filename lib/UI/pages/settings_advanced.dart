@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../bluetooth/NuxDeviceControl.dart';
 import '../../platform/platformUtils.dart';
 import '../../platform/simpleSharedPrefs.dart';
+import '../popups/alertDialogs.dart';
 import 'calibration.dart';
+import 'midiControllers.dart';
 
 class AdvancedSettings extends StatefulWidget {
   const AdvancedSettings({super.key});
@@ -15,12 +17,50 @@ class AdvancedSettings extends StatefulWidget {
 class _AdvancedSettingsState extends State<AdvancedSettings> {
   @override
   Widget build(BuildContext context) {
+    final device = NuxDeviceControl.instance().device;
     return Scaffold(
         appBar: AppBar(
           title: const Text("Advanced Settings"),
         ),
         body: ListView(
           children: [
+            ListTile(
+              title: const Text("Remote Control"),
+              subtitle: const Text("Use a MIDI/HID device to control the amp"),
+              trailing: const Icon(Icons.keyboard_arrow_right),
+              onTap: () {
+                Navigator.of(context).push(MaterialPageRoute(
+                    builder: (context) => const MidiControllers()));
+              },
+            ),
+            if (device.getAvailableVersions() > 1)
+              ListTile(
+                enabled: !device.deviceControl.isConnected,
+                title: const Text("Firmware Version"),
+                subtitle:
+                    Text(device.getProductNameVersion(device.productVersion)),
+                trailing: const Icon(Icons.keyboard_arrow_right),
+                onTap: () {
+                  var dialog = AlertDialogs.showOptionDialog(context,
+                      confirmButton: "OK",
+                      cancelButton: "Cancel",
+                      title: "Select Version",
+                      confirmColor: Theme.of(context).hintColor,
+                      value: NuxDeviceControl.instance().deviceFirmwareVersion,
+                      options: NuxDeviceControl.instance().deviceVersionsList,
+                      onConfirm: (changed, newValue) {
+                    if (changed) {
+                      NuxDeviceControl.instance().deviceFirmwareVersion =
+                          newValue;
+                      setState(() {});
+                    }
+                  });
+                  showDialog(
+                    context: context,
+                    builder: (BuildContext context) => dialog,
+                  );
+                },
+              ),
             ListTile(
               enabled: NuxDeviceControl().isConnected,
               title: const Text("Calibrate BT Audio Latency"),

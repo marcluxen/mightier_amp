@@ -9,7 +9,13 @@ import '../models/trackAutomation.dart';
 class EventEditor {
   final AutomationEvent event;
   final bool noneOption;
-  EventEditor({required this.event, required this.noneOption});
+  final String title;
+  final VoidCallback? onDelete;
+  EventEditor(
+      {required this.event,
+      required this.noneOption,
+      required this.title,
+      this.onDelete});
 
   List<Widget> createPresetTiles(
       context, dynamic preset, StateSetter setState) {
@@ -72,10 +78,23 @@ class EventEditor {
                         color: Colors.white,
                       ),
                       onPressed: () => Navigator.of(context).pop()),
-                  const Text("Edit Event",
-                      style: TextStyle(color: Colors.white)),
+                  Expanded(
+                      child: Text(title,
+                          style: const TextStyle(color: Colors.white))),
                 ],
               ),
+              actions: onDelete == null
+                  ? null
+                  : [
+                      TextButton(
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          onDelete!();
+                        },
+                        child: const Text("Delete",
+                            style: TextStyle(color: Colors.red)),
+                      ),
+                    ],
               contentPadding: const EdgeInsets.only(
                   left: 10, right: 10, bottom: 20, top: 30),
               content: ListTileTheme(
@@ -92,7 +111,7 @@ class EventEditor {
                     if (cab) const Divider(),
                     if (cab)
                       CheckboxListTile(
-                        title: const Text("Cabinet level override"),
+                        title: const Text("Own cabinet level here"),
                         value: event.cabinetLevelOverrideEnable,
                         onChanged: (val) {
                           if (val == null) return;

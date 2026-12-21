@@ -1,17 +1,21 @@
 // (c) 2020-2021 Dian Iliev (Tuntorius)
 // This code is licensed under MIT license (see LICENSE.md for details)
 
-
 import 'package:flutter/material.dart';
 import 'package:mighty_plug_manager/UI/popups/alertDialogs.dart';
-import 'package:mighty_plug_manager/audio/setlist_player/setlistPlayerState.dart';
 import 'package:mighty_plug_manager/bluetooth/NuxDeviceControl.dart';
-import '../popups/savePreset.dart';
+import 'package:mighty_plug_manager/platform/fileSaver.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:qr_utils/qr_utils.dart';
+import '../../platform/platformUtils.dart';
+import '../popups/exportQRCode.dart';
+import '../popups/unsavedChanges.dart';
 import '../utils.dart';
 import '../widgets/presets/channelSelector.dart';
 import '../../bluetooth/devices/NuxDevice.dart';
-import '../widgets/presets/trackEventsBlockInfo.dart';
 import '../widgets/rounded_icon_button.dart';
+
+enum _ToneMenu { saveAsNew, saveToDevice, scanQR, importQR, shareQR }
 
 class PresetEditor extends StatefulWidget {
   const PresetEditor({super.key});
@@ -28,7 +32,6 @@ class _PresetEditorState extends State<PresetEditor> {
     device = NuxDeviceControl.instance().device;
     device.addListener(onDeviceDataChanged);
     NuxDeviceControl.instance().addListener(onDeviceChanged);
-    SetlistPlayerState.instance().addListener(onJamTracksStateChange);
   }
 
   @override
@@ -36,7 +39,6 @@ class _PresetEditorState extends State<PresetEditor> {
     super.dispose();
     device.removeListener(onDeviceDataChanged);
     NuxDeviceControl.instance().removeListener(onDeviceChanged);
-    SetlistPlayerState.instance().removeListener(onJamTracksStateChange);
   }
 
   void onDeviceChanged() {
@@ -48,19 +50,22 @@ class _PresetEditorState extends State<PresetEditor> {
     setState(() {});
   }
 
-  void onJamTracksStateChange() {
-    setState(() {});
-  }
-
   void savePresetToDevice() {
     if (device.deviceControl.isConnected) {
       AlertDialogs.showConfirmDialog(context,
-          title: "Save preset to device",
+          title: "Save to Mighty Plug",
           cancelButton: "Cancel",
           confirmButton: "Save",
           confirmColor: Colors.red,
-          description: "Are you sure?", onConfirm: (val) {
-        if (val) device.saveNuxPreset();
+          description:
+              "This replaces the sound on channel ${device.selectedChannel + 1} of the Mighty Plug.",
+          onConfirm: (val) {
+        if (!val) return;
+        device.saveNuxPreset();
+        //without a preset in the list this is where the sound is saved
+        if (NuxDeviceControl.instance().presetUUID.isEmpty) {
+          NuxDeviceControl.instance().markSoundSaved();
+        }
       });
     }
   }
@@ -80,6 +85,98 @@ class _PresetEditorState extends State<PresetEditor> {
     }
   }
 
+  void onMenu(_ToneMenu action) async {
+    switch (action) {
+      case _ToneMenu.saveAsNew:
+        await saveSound(context, asNew: true);
+        break;
+      case _ToneMenu.saveToDevice:
+        savePresetToDevice();
+        break;
+      case _ToneMenu.scanQR:
+        if (!await confirmUnsavedChanges(context)) return;
+        var result = await Permission.camera.request();
+        if (result.isPermanentlyDenied) {
+          //TODO: Explain why camera is needed and open settings
+        }
+        final content = await QrUtils.scanQR;
+        if (content?.isNotEmpty ?? false) {
+          setupFromQRData(content!);
+          setState(() {});
+        }
+        break;
+      case _ToneMenu.importQR:
+        if (!await confirmUnsavedChanges(context)) return;
+        if (PlatformUtils.isAndroid) {
+          openFile("image/*").then((value) async {
+            final content = await QrUtils.scanImageFromData(value);
+            if (content != null) {
+              setupFromQRData(content);
+              setState(() {});
+            } else {
+              showQRError();
+            }
+          });
+        } else if (PlatformUtils.isIOS) {
+          final content = await QrUtils.scanImage();
+          if (content != null) {
+            setupFromQRData(content);
+            setState(() {});
+          } else {
+            showQRError();
+          }
+        }
+        break;
+      case _ToneMenu.shareQR:
+        var qr = device.channelToQR(device.selectedChannel);
+        var name = device.deviceControl.presetName;
+        Image img = await QrUtils.generateQR(qr);
+        if (name.isEmpty) {
+          AlertDialogs.showInputDialog(context,
+              title: "Enter preset name",
+              description: "It will be displayed below the QR code.",
+              value: "",
+              onConfirm: (value) => {showQRExport(img, value)});
+        } else
+          showQRExport(img, name);
+    }
+  }
+
+  void showQRExport(Image img, String name) {
+    var qrExport = QRExportDialog(img, name, device);
+    showDialog(
+      context: context,
+      builder: (BuildContext context) => qrExport.buildDialog(context),
+    );
+  }
+
+  void showQRError() {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        backgroundColor: Colors.red,
+        content: Text(
+          "Error decoding QR code!",
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white, fontSize: 20),
+        )));
+  }
+
+  void setupFromQRData(String qrData) {
+    var result = device.setupFromQRData(qrData);
+    bool success = result == PresetQRError.Ok;
+    NuxDeviceControl.instance().changes.clearHistory();
+    if (success) NuxDeviceControl.instance().markSoundUnsaved();
+    setState(() {});
+
+    var message = QrUtils.QRMessages[result.index];
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        backgroundColor: success ? Colors.green : Colors.red,
+        content: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontSize: 20),
+        )));
+  }
+
   @override
   Widget build(BuildContext context) {
     var layout = getEditorLayoutMode(MediaQuery.of(context));
@@ -87,7 +184,9 @@ class _PresetEditorState extends State<PresetEditor> {
     bool uploadPresetEnabled =
         device.deviceControl.isConnected && device.presetSaveSupport;
 
-    Widget ui = SafeArea(
+    final control = NuxDeviceControl.instance();
+
+    return SafeArea(
       child: wrapContainer(
         layout == EditorLayoutMode.expand,
         [
@@ -178,33 +277,34 @@ class _PresetEditorState extends State<PresetEditor> {
                   ),
                   Row(
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          RoundedIconButton(
-                            tooltip: "Save to device",
-                            onPressed: !uploadPresetEnabled
-                                ? null
-                                : savePresetToDevice,
-                            icon: const Icon(Icons.save_alt),
-                          ),
-                          const SizedBox(
-                            width: 2,
-                          ),
-                          RoundedIconButton(
-                            tooltip: "Save as preset",
-                            icon: const Icon(Icons.playlist_add),
-                            onPressed: () {
-                              var saveDialog = SavePresetDialog(
-                                  device: device,
-                                  confirmColor: Theme.of(context).hintColor);
-                              showDialog(
-                                context: context,
-                                builder: (BuildContext context) =>
-                                    saveDialog.buildDialog(device, context),
-                              );
-                            },
-                          )
+                      ElevatedButton(
+                        onPressed: control.hasUnsavedChanges ||
+                                control.presetUUID.isEmpty
+                            ? () => saveSound(context)
+                            : null,
+                        child: const Text("Save"),
+                      ),
+                      PopupMenuButton<_ToneMenu>(
+                        icon: const Icon(Icons.more_vert),
+                        onSelected: onMenu,
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                              value: _ToneMenu.saveAsNew,
+                              child: Text("Save as new")),
+                          PopupMenuItem(
+                              value: _ToneMenu.saveToDevice,
+                              enabled: uploadPresetEnabled,
+                              child: const Text("Save to Mighty Plug")),
+                          const PopupMenuDivider(),
+                          const PopupMenuItem(
+                              value: _ToneMenu.scanQR,
+                              child: Text("Scan QR code")),
+                          const PopupMenuItem(
+                              value: _ToneMenu.importQR,
+                              child: Text("QR code from a picture")),
+                          const PopupMenuItem(
+                              value: _ToneMenu.shareQR,
+                              child: Text("Share as QR code")),
                         ],
                       ),
                     ],
@@ -220,18 +320,5 @@ class _PresetEditorState extends State<PresetEditor> {
         ],
       ),
     );
-
-    var sps = SetlistPlayerState.instance();
-    if (sps.state != PlayerState.play ||
-        (sps.automation?.presetChangeEventsAvailable == false)) {
-      return ui;
-    } else {
-      return TrackEventsBlockInfo(
-        onBypass: () {
-          setState(() {});
-        },
-        child: ui,
-      );
-    }
   }
 }

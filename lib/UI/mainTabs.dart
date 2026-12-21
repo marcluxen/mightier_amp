@@ -65,11 +65,11 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
 
     //add 5 pages widgets
     _tabs = [
-      const PresetEditor(),
+      const JamTracks(),
       PresetList(
           visibilityEventHandler: _visibilityController.getEventHandler(1)),
+      const PresetEditor(),
       const DrumsPage(),
-      const JamTracks(),
       const Settings(),
     ];
 
@@ -219,7 +219,9 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
         cancelButton: "No",
         confirmButton: "Yes",
         confirmColor: Colors.red,
-        description: "Are you sure?", onConfirm: (val) {
+        description: NuxDeviceControl.instance().hasUnsavedChanges
+            ? "You have changes in your sound that are not saved."
+            : "Are you sure?", onConfirm: (val) {
       if (val) {
         //disconnect device if connected
         BLEMidiHandler.instance().disconnectDevice();
@@ -280,7 +282,7 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
                     ),
                   ],
                 ),
-                if (layoutMode != LayoutMode.drawer && _currentIndex != 3)
+                if (layoutMode != LayoutMode.drawer && _currentIndex != 0)
                   BottomDrawer(
                     isBottomDrawerOpen: isBottomDrawerOpen,
                     onExpandChange: (val) => setState(() {

@@ -9,24 +9,19 @@ class JamtracksView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final SetlistPlayerState playerState = SetlistPlayerState.instance();
-    final bool playerVisible = SetlistPlayerState.instance().setlist != null &&
-        SetlistPlayerState.instance().currentTrack <
-            SetlistPlayerState.instance().setlist!.items.length;
-    return Stack(
-      alignment: Alignment.bottomCenter,
+    final expanded = SetlistPlayerState.instance().expanded;
+    return Column(
       children: [
-        Padding(
-          padding: EdgeInsets.only(bottom: playerVisible ? 56 : 0),
-          child: child,
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              child,
+              if (expanded) const SetlistPlayer(),
+            ],
+          ),
         ),
-        if (playerVisible)
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
-            child: playerState.expanded
-                ? const SetlistPlayer()
-                : const SetlistMiniPlayer(),
-          )
+        if (!expanded) const SetlistMiniPlayer(),
       ],
     );
   }

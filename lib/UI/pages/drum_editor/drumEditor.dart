@@ -274,9 +274,7 @@ class _DrumEditorState extends State<DrumEditor>
     _selectedDrumPattern = device.selectedDrumStyle;
 
     if (portrait) {
-      return Column(
-        mainAxisSize: MainAxisSize.max,
-        //padding: const EdgeInsets.all(16.0),
+      return ListView(
         children: [
           Card(
             color: Colors.grey[850],
@@ -289,10 +287,11 @@ class _DrumEditorState extends State<DrumEditor>
               ]),
             ),
           ),
-          _createModeControl(
-              looper: hasLooper,
-              landscape: false,
-              smallControls: smallControls),
+          Center(
+              child: _createModeControl(
+                  looper: hasLooper,
+                  landscape: false,
+                  smallControls: smallControls)),
           Card(
             color: Colors.grey[850],
             child: Padding(
@@ -305,7 +304,12 @@ class _DrumEditorState extends State<DrumEditor>
                   if (_mode == DrumEditorMode.regular)
                     _tapButton(smallControls),
                   if (_mode == DrumEditorMode.regular && device is DrumsTone)
-                    ..._toneSliders(smallControls),
+                    ExpansionTile(
+                        title: const Text("Bass, middle, treble"),
+                        textColor: Colors.white,
+                        iconColor: Colors.white,
+                        shape: const Border(),
+                        children: _toneSliders(smallControls)),
                   if (_mode == DrumEditorMode.trainer)
                     TempoTrainerSheet(
                         smallControls: smallControls,

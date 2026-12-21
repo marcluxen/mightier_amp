@@ -6,6 +6,8 @@ import '../../../../bluetooth/NuxDeviceControl.dart';
 import '../../../../platform/presetsStorage.dart';
 import '../../../popups/alertDialogs.dart';
 import '../../../popups/changeCategory.dart';
+import '../../../popups/unsavedChanges.dart';
+import '../../../../audio/setlist_player/setlistPlayerState.dart';
 import 'presetItem.dart';
 import 'presetListMethods.dart';
 import 'presets_popup_menus.dart';
@@ -36,7 +38,7 @@ class _PresetWidgetState extends State<PresetWidget> {
       item: item,
       hideNotApplicable: hideNonApplicable,
       simplified: widget.simplified,
-      onTap: () {
+      onTap: () async {
         //remove the new marker if exists
         if (!widget.simplified) {
           PresetsStorage().clearNewFlag(item);
@@ -47,10 +49,12 @@ class _PresetWidgetState extends State<PresetWidget> {
         } else {
           var dev = widget.device;
           if (dev.isPresetSupported(item)) {
+            if (!await confirmUnsavedChanges(context)) return;
+            SetlistPlayerState.instance().userChangedSound();
             widget.device.presetFromJson(item, null);
           }
         }
-        setState(() {});
+        if (mounted) setState(() {});
       },
       onPopupMenuTap: (action, item) {
         switch (action) {

@@ -31,7 +31,10 @@ class AutomationEvent {
 
   void setPresetUuid(String presetUuid) {
     _presetUuid = presetUuid;
-    if (presetUuid == "") return;
+    if (presetUuid == "") {
+      _preset = null;
+      return;
+    }
     var p = PresetsStorage().findPresetByUuid(presetUuid);
     if (p != null) {
       if (p.containsKey("cabinet")) {
@@ -95,6 +98,10 @@ class TrackAutomation {
       events.add(AutomationEvent.fromJson(jsonData[i]));
     }
   }
+
+  bool get hasSounds =>
+      initialEvent.getPresetUuid().isNotEmpty ||
+      events.any((e) => e.type == AutomationEventType.preset);
 
   void sortEvents() {
     _events.sort((a, b) => a.eventTime.compareTo(b.eventTime));

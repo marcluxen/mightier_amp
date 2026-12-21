@@ -3,12 +3,13 @@ import 'package:mighty_plug_manager/UI/mightierIcons.dart';
 import 'package:mighty_plug_manager/UI/widgets/NuxAppBar.dart';
 import 'package:mighty_plug_manager/UI/widgets/VolumeDrawer.dart';
 
-final _tiles = <TileModel>[
-  const TileModel(0, 'Editor', MightierIcons.sliders),
-  const TileModel(1, 'Presets', Icons.list),
-  const TileModel(2, 'Drums', MightierIcons.drum),
-  const TileModel(3, 'Jam Tracks', Icons.queue_music),
-  const TileModel(4, 'Settings', Icons.settings),
+//the tabs of the app, in the same order as the pages in MainTabs
+const appTabs = <TileModel>[
+  TileModel(0, 'Songs', Icons.queue_music),
+  TileModel(1, 'Presets', Icons.list),
+  TileModel(2, 'Tone', MightierIcons.sliders),
+  TileModel(3, 'Drums', MightierIcons.drum),
+  TileModel(4, 'Settings', Icons.settings),
 ];
 
 class AppDrawer extends StatefulWidget {
@@ -159,11 +160,11 @@ class _DrawerTile extends StatelessWidget {
       return ListTile(
         selected: tileIndex == currentIndex,
         title: Text(
-          _tiles.elementAt(tileIndex).title,
+          appTabs.elementAt(tileIndex).title,
           // textAlign: TextAlign.right,
         ),
         leading: Icon(
-          _tiles.elementAt(tileIndex).icon,
+          appTabs.elementAt(tileIndex).icon,
         ),
         minLeadingWidth: 10,
         onTap: () => onSwitchPageIndex(tileIndex),
@@ -174,7 +175,7 @@ class _DrawerTile extends StatelessWidget {
         child: IconButton(
             onPressed: () => onSwitchPageIndex(tileIndex),
             icon: Icon(
-              _tiles.elementAt(tileIndex).icon,
+              appTabs.elementAt(tileIndex).icon,
               color: color,
             )),
       );

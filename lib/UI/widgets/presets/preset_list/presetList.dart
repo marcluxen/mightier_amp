@@ -8,7 +8,6 @@ import '../../../mainTabs.dart';
 import '/utilities/string_extensions.dart';
 
 import '../../search_field.dart';
-import '/audio/setlist_player/setlistPlayerState.dart';
 import '/audio/trackdata/trackData.dart';
 import '/bluetooth/NuxDeviceControl.dart';
 import '/bluetooth/devices/NuxDevice.dart';
@@ -16,7 +15,6 @@ import '/platform/presetsStorage.dart';
 import '/platform/fileSaver.dart';
 import '/platform/platformUtils.dart';
 import '/UI/popups/alertDialogs.dart';
-import '../trackEventsBlockInfo.dart';
 import 'presetListMethods.dart';
 import 'presets_popup_menus.dart';
 
@@ -69,9 +67,6 @@ class _PresetListState extends State<PresetList>
     NuxDeviceControl.instance().addListener(refreshPresets);
     PresetsStorage().addListener(refreshPresets);
     NuxDeviceControl.instance().presetNameNotifier.addListener(refreshPresets);
-    if (!widget.simplified) {
-      SetlistPlayerState.instance().addListener(refreshPresets);
-    }
   }
 
   void _onTabSelected() {
@@ -88,9 +83,6 @@ class _PresetListState extends State<PresetList>
     NuxDeviceControl.instance()
         .presetNameNotifier
         .removeListener(refreshPresets);
-    if (!widget.simplified) {
-      SetlistPlayerState.instance().removeListener(refreshPresets);
-    }
   }
 
   void refreshPresets() {
@@ -306,18 +298,7 @@ class _PresetListState extends State<PresetList>
       ui = _createSearchResultsList(header, hideNonApplicable);
     }
 
-    var sps = SetlistPlayerState.instance();
-    if (sps.state != PlayerState.play ||
-        (sps.automation?.presetChangeEventsAvailable == false)) {
-      return ui;
-    } else {
-      return TrackEventsBlockInfo(
-        child: ui,
-        onBypass: () {
-          setState(() {});
-        },
-      );
-    }
+    return ui;
   }
 
   void _categoryMenu(CategoryMenuActions action, String item) {

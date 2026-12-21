@@ -136,12 +136,12 @@ class SavePresetDialog {
                         confirmColor: Colors.red, onConfirm: (overwrite) {
                       if (overwrite) {
                         savePreset(context);
-                        Navigator.of(context).pop();
+                        Navigator.of(context).pop(true);
                       }
                     });
                   } else {
                     savePreset(context);
-                    Navigator.of(context).pop();
+                    Navigator.of(context).pop(true);
                   }
                 }
               },
@@ -176,6 +176,7 @@ class SavePresetDialog {
 
     if (customPreset == null) {
       deviceControl.presetUUID = uuid;
+      deviceControl.markSoundSaved();
     }
   }
 }

@@ -7,9 +7,8 @@ import 'models/setlist.dart';
 
 class Setlists extends StatefulWidget {
   final Function(Setlist)? onSetlistSelect;
-  final Function()? onAllTracksSelect;
 
-  const Setlists({Key? key, this.onSetlistSelect, this.onAllTracksSelect})
+  const Setlists({Key? key, this.onSetlistSelect})
       : super(key: key);
 
   @override
@@ -156,16 +155,6 @@ class _SetlistsState extends State<Setlists> {
         children: [
           Column(
             children: [
-              ListTile(
-                contentPadding: EdgeInsets.only(
-                    left: AppThemeConfig.dragHandlesWidth, right: 16),
-                title: Text(TrackData().allTracks.name),
-                subtitle: Text("${TrackData().allTracks.items.length} songs"),
-                trailing: const Icon(Icons.keyboard_arrow_right),
-                onTap: () {
-                  widget.onAllTracksSelect?.call();
-                },
-              ),
               Expanded(
                 child: Theme(
                   data: Theme.of(context).copyWith(

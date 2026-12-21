@@ -23,8 +23,7 @@ class LoopPanel extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: ListView(
         children: [
           /*ElevatedButton(
             onPressed: () {

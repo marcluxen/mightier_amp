@@ -3,15 +3,10 @@
 //
 
 import 'package:flutter/material.dart';
-import 'package:mighty_plug_manager/UI/popups/alertDialogs.dart';
-import 'package:mighty_plug_manager/UI/popups/exportQRCode.dart';
-import 'package:mighty_plug_manager/bluetooth/NuxDeviceControl.dart';
-import 'package:mighty_plug_manager/platform/fileSaver.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:qr_utils/qr_utils.dart';
 import '../../../bluetooth/devices/presets/Preset.dart';
 import '../../../bluetooth/devices/NuxDevice.dart';
-import '../../../platform/platformUtils.dart';
+import '../../../audio/setlist_player/setlistPlayerState.dart';
+import '../../popups/unsavedChanges.dart';
 import '../../theme.dart';
 import '../../utils.dart';
 import 'effectSelector.dart';
@@ -27,48 +22,6 @@ class ChannelSelector extends StatefulWidget {
 class _ChannelSelectorState extends State<ChannelSelector> {
   late List<Preset> _presets;
   EditorLayoutMode layout = EditorLayoutMode.expand;
-
-  var qrMenu = <PopupMenuEntry>[
-    PopupMenuItem(
-      value: 1,
-      child: Row(
-        children: <Widget>[
-          Icon(
-            Icons.qr_code_scanner,
-            color: AppThemeConfig.contextMenuIconColor,
-          ),
-          const SizedBox(width: 5),
-          const Text("Scan QR"),
-        ],
-      ),
-    ),
-    PopupMenuItem(
-      value: 2,
-      child: Row(
-        children: <Widget>[
-          Icon(
-            Icons.qr_code_2,
-            color: AppThemeConfig.contextMenuIconColor,
-          ),
-          const SizedBox(width: 5),
-          const Text("Import QR Image"),
-        ],
-      ),
-    ),
-    PopupMenuItem(
-      value: 3,
-      child: Row(
-        children: <Widget>[
-          Icon(
-            Icons.qr_code_2,
-            color: AppThemeConfig.contextMenuIconColor,
-          ),
-          const SizedBox(width: 5),
-          const Text("Share QR"),
-        ],
-      ),
-    ),
-  ];
 
   @override
   void initState() {
@@ -132,13 +85,17 @@ class _ChannelSelectorState extends State<ChannelSelector> {
       }
 
       var button = GestureDetector(
-        onTap: () {
+        onTap: () async {
           if (widget.device.selectedChannel == i) return;
+          if (!await confirmUnsavedChanges(context)) return;
+          SetlistPlayerState.instance().userChangedSound();
           widget.device.setSelectedChannel(i,
               notifyBT: true, sendFullPreset: false, notifyUI: true);
           widget.device
               .getPreset(widget.device.selectedChannel)
               .setupPresetFromNuxData();
+          widget.device.deviceControl.changes.clearHistory();
+          widget.device.deviceControl.forceNotifyListeners();
         },
         onLongPress: () {
           widget.device.toggleChannelActive(i);
@@ -164,90 +121,6 @@ class _ChannelSelectorState extends State<ChannelSelector> {
     return buttons;
   }
 
-  qrPopupSelection(pos) async {
-    switch (pos) {
-      case 1: //scan qr
-        var result = await Permission.camera.request();
-        if (result.isPermanentlyDenied) {
-          //TODO: Explain why camera is needed and open settings
-        }
-        final content = await QrUtils.scanQR;
-        if (content?.isNotEmpty ?? false) {
-          setupFromQRData(content!);
-          setState(() {});
-        }
-        break;
-      case 2:
-        if (PlatformUtils.isAndroid) {
-          openFile("image/*").then((value) async {
-            final content = await QrUtils.scanImageFromData(value);
-            if (content != null) {
-              setupFromQRData(content);
-              setState(() {});
-            } else {
-              showQRError();
-            }
-          });
-        } else if (PlatformUtils.isIOS) {
-          final content = await QrUtils.scanImage();
-          if (content != null) {
-            setupFromQRData(content);
-            setState(() {});
-          } else {
-            showQRError();
-          }
-        }
-        break;
-      case 3:
-        var qr = widget.device.channelToQR(widget.device.selectedChannel);
-        var name = widget.device.deviceControl.presetName;
-        Image img = await QrUtils.generateQR(qr);
-        if (name.isEmpty) {
-          AlertDialogs.showInputDialog(context,
-              title: "Enter preset name",
-              description: "It will be displayed below the QR code.",
-              value: "",
-              onConfirm: (value) => {showQRExport(img, value)});
-        } else
-          showQRExport(img, name);
-    }
-  }
-
-  void showQRExport(Image img, String name) {
-    var qrExport =
-        QRExportDialog(img, name, NuxDeviceControl.instance().device);
-    showDialog(
-      context: context,
-      builder: (BuildContext context) => qrExport.buildDialog(context),
-    );
-  }
-
-  void showQRError() {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        backgroundColor: Colors.red,
-        content: Text(
-          "Error decoding QR code!",
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white, fontSize: 20),
-        )));
-  }
-
-  void setupFromQRData(String qrData) {
-    var result = widget.device.setupFromQRData(qrData);
-    bool success = result == PresetQRError.Ok;
-    NuxDeviceControl.instance().changes.clearHistory();
-    setState(() {});
-
-    var message = QrUtils.QRMessages[result.index];
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        backgroundColor: success ? Colors.green : Colors.red,
-        content: Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white, fontSize: 20),
-        )));
-  }
-
   @override
   Widget build(BuildContext context) {
     layout = getEditorLayoutMode(MediaQuery.of(context));
@@ -268,26 +141,6 @@ class _ChannelSelectorState extends State<ChannelSelector> {
             child: Row(
               mainAxisSize: MainAxisSize.max,
               children: [
-                PopupMenuButton(
-                    itemBuilder: (context) {
-                      return qrMenu;
-                    },
-                    onSelected: qrPopupSelection,
-                    child: const SizedBox(
-                      width: 60,
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.qr_code_2,
-                            size: 32,
-                          ),
-                          Text(
-                            "QR Code",
-                            textAlign: TextAlign.center,
-                          )
-                        ],
-                      ),
-                    )),
                 Expanded(
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 60),
@@ -303,31 +156,6 @@ class _ChannelSelectorState extends State<ChannelSelector> {
                     ),
                   ),
                 ),
-                Semantics(
-                  checked: widget.device
-                      .getChannelActive(widget.device.selectedChannel),
-                  child: InkWell(
-                    onTap: () {
-                      widget.device
-                          .toggleChannelActive(widget.device.selectedChannel);
-                    },
-                    child: SizedBox(
-                      width: 60,
-                      child: Column(
-                        children: [
-                          Icon(
-                            widget.device.getChannelActive(
-                                    widget.device.selectedChannel)
-                                ? Icons.check_circle
-                                : Icons.circle_outlined,
-                            size: 30,
-                          ),
-                          const Text("Active")
-                        ],
-                      ),
-                    ),
-                  ),
-                )
               ],
             ),
           ),

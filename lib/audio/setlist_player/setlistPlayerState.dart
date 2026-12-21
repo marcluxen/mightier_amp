@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../platform/simpleSharedPrefs.dart';
 import '../automationController.dart';
+import '../models/jamTrack.dart';
 import '../models/setlist.dart';
+import '../trackdata/trackData.dart';
 
 enum PlayerState { idle, play, pause }
 
@@ -61,6 +63,15 @@ class SetlistPlayerState extends ChangeNotifier {
   }
 
   AutomationController? get automation => _automation;
+
+  JamTrack? get currentSong {
+    final items = setlist?.items;
+    if (items == null || currentTrack >= items.length) return null;
+    return items[currentTrack].trackReference;
+  }
+
+  //the sound the user picks stays until the song is started again
+  void userChangedSound() => _automation?.bypassPresetChanges();
 
   bool get shuffle => _shuffle;
   void toggleShuffle() {
@@ -128,7 +139,13 @@ class SetlistPlayerState extends ChangeNotifier {
   }
 
   Future playPause() async {
-    if (setlist == null) return;
+    if (setlist == null) {
+      final all = TrackData().allTracks;
+      if (all.items.isEmpty) return;
+      openSetlist(all);
+      openTrack(0);
+      return;
+    }
     if (_automation == null) await _openTrack(currentTrack);
     await _automation?.playPause();
     if (_automation!.player.playerState.playing == false) {

@@ -7,6 +7,7 @@ import 'package:audio_picker/audio_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mighty_plug_manager/audio/models/jamTrack.dart';
 import 'package:mighty_plug_manager/audio/models/setlist.dart';
+import 'package:mighty_plug_manager/audio/setlist_player/setlistPlayerState.dart';
 import 'package:path/path.dart' as path;
 import 'package:uuid/uuid.dart';
 
@@ -91,9 +92,18 @@ class TrackData {
   }
 
   _createAllTracksSetlist() {
+    //the order can change while a song is loaded, keep pointing to that song
+    final player = SetlistPlayerState.instance();
+    final current = player.setlist == _allTracks ? player.currentSong : null;
+
     _allTracks.clear();
     for (int i = 0; i < _tracksData.length; i++) {
       _allTracks.addTrack(_tracksData[i]);
+    }
+
+    if (current != null) {
+      final index = _tracksData.indexOf(current);
+      if (index >= 0) player.currentTrack = index;
     }
   }
 

@@ -95,8 +95,7 @@ class WaveformPainter extends CustomPainter {
 
     //draw events
     int realIndex = 0;
-    for (int i = 0; i < automation.events.length; i++) {
-      var element = automation.events[i];
+    for (final element in [automation.initialEvent, ...automation.events]) {
 
       var paint = channelPaints[element.channel];
       if (element.type == AutomationEventType.preset &&
@@ -125,10 +124,7 @@ class WaveformPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(WaveformPainter oldDelegate) {
-    if (oldDelegate.data != data) {
-      debugPrint("Redrawing");
-      return true;
-    }
-    return false;
+    //position and markers change all the time
+    return true;
   }
 }

@@ -333,6 +333,7 @@ abstract class NuxDevice extends ChangeNotifier {
     }
 
     getPreset(selectedChannel).setupPresetFromNuxData();
+    deviceControl.changes.clearHistory();
     //immediately set the amp level
     sendAmpLevel();
   }
@@ -638,7 +639,9 @@ abstract class NuxDevice extends ChangeNotifier {
 
     //update widgets
     if (!qrOnly) {
-      deviceControl.forceNotifyListeners();
+      //undo must not bring back values of the previous preset
+      deviceControl.changes.clearHistory();
+      deviceControl.markSoundSaved();
     } else {
       return p;
     }

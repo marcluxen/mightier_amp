@@ -14,6 +14,7 @@ import '../../bluetooth/devices/features/tuner.dart';
 import '../../midi/ControllerConstants.dart';
 import '../mightierIcons.dart';
 import '../pages/tunerPage.dart';
+import '../popups/alertDialogs.dart';
 import 'common/blinkWidget.dart';
 
 class MAAppBar extends StatefulWidget implements PreferredSizeWidget {
@@ -76,6 +77,20 @@ class _NuxAppBarState extends State<MAAppBar> {
                   )));
         }
       }
+    }
+  }
+
+  void _connect() {
+    final midi = BLEMidiHandler.instance();
+    if (!midi.permissionGranted) {
+      AlertDialogs.showLocationPrompt(context, true, null);
+    } else if (midi.bleState != BleState.on) {
+      AlertDialogs.showInfoDialog(context,
+          title: "Bluetooth is off",
+          description: "Turn Bluetooth on to connect to the Mighty Plug.",
+          confirmButton: "OK");
+    } else {
+      midi.startScanning(false);
     }
   }
 
@@ -146,26 +161,25 @@ class _NuxAppBarState extends State<MAAppBar> {
                   },
                 ),
                 const SizedBox(width: 8),
-                if (!widget.showExpandButton)
-                  StreamBuilder(
-                    stream: devControl.connectStatus,
-                    builder: (context,
-                        AsyncSnapshot<DeviceConnectionState> snapshot) {
-                      if (snapshot.data != DeviceConnectionState.disconnected &&
-                          devControl.device is Tuner &&
-                          (devControl.device as Tuner).tunerAvailable) {
-                        return IconButton(
-                            icon: const Icon(MightierIcons.tuner),
-                            onPressed: () {
-                              Navigator.of(context).push(MaterialPageRoute(
-                                  builder: (context) => TunerPage(
-                                        device: devControl.device,
-                                      )));
-                            });
-                      }
-                      return const SizedBox();
-                    },
-                  ),
+                StreamBuilder(
+                  stream: devControl.connectStatus,
+                  builder:
+                      (context, AsyncSnapshot<DeviceConnectionState> snapshot) {
+                    if (snapshot.data != DeviceConnectionState.disconnected &&
+                        devControl.device is Tuner &&
+                        (devControl.device as Tuner).tunerAvailable) {
+                      return IconButton(
+                          icon: const Icon(MightierIcons.tuner),
+                          onPressed: () {
+                            Navigator.of(context).push(MaterialPageRoute(
+                                builder: (context) => TunerPage(
+                                      device: devControl.device,
+                                    )));
+                          });
+                    }
+                    return const SizedBox();
+                  },
+                ),
                 StreamBuilder<MidiSetupStatus>(
                   stream: BLEMidiHandler.instance().status,
                   builder: (context, snapshot) {
@@ -209,12 +223,15 @@ class _NuxAppBarState extends State<MAAppBar> {
                         icon = Icons.bluetooth_disabled;
                         break;
                     }
-                    return Icon(icon, color: color);
+                    return IconButton(
+                        tooltip: devControl.isConnected
+                            ? "Connected"
+                            : "Connect to the Mighty Plug",
+                        onPressed: devControl.isConnected ? null : _connect,
+                        icon: Icon(icon, color: color));
                   },
                 ),
-                const SizedBox(
-                  width: 15,
-                )
+                const SizedBox(width: 4)
               ],
             ),
           )
@@ -231,7 +248,7 @@ class AppBarTitle extends StatelessWidget {
     return ValueListenableBuilder(
       builder: (BuildContext context, value, Widget? child) {
         if (value is String && value.trim() != "") {
-          return Text("$value - Mightier Amp");
+          return FittedBox(fit: BoxFit.scaleDown, child: Text(value));
         }
         return const Text("Mightier Amp");
       },

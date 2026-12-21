@@ -12,6 +12,7 @@ class PaintedWaveform extends StatefulWidget {
   final double dragHandlesheight = 56;
   final Function(int) onWaveformTap;
   final Function onEventSelectionChanged;
+  final Function(AutomationEvent) onEventTap;
   final WaveformData? sampleData;
   final int currentSample;
   final AutomationEventType? showType;
@@ -23,6 +24,7 @@ class PaintedWaveform extends StatefulWidget {
       required this.sampleData,
       required this.onWaveformTap,
       required this.onEventSelectionChanged,
+      required this.onEventTap,
       required this.currentSample,
       required this.automation,
       required this.showType,
@@ -155,36 +157,49 @@ class _PaintedWaveformState extends State<PaintedWaveform> {
     bool empty = event.type == AutomationEventType.preset &&
         event.getPresetUuid().isEmpty;
 
-    return Positioned(
-      left: (((event.eventTime.inMilliseconds * msPerSample) - startPosition) /
-                  (endPosition - startPosition)) *
-              canvasSize -
-          widget.dragHandlesheight / 2 -
-          9,
-      child: GestureDetector(
-        onHorizontalDragUpdate: (d) {
-          widget.automation.selectedEvent = event;
-          //get samples per pixel
+    //the sound at the start of the song is always there and can't be moved
+    final bool isStart = event == widget.automation.initialEvent;
+    if (isStart && startPosition > 0) return const SizedBox();
 
-          setState(() {
-            event.eventTime += Duration(
-                milliseconds:
-                    (d.delta.dx * (samplesPerPixel / msPerSample)).round());
-          });
-        },
-        onHorizontalDragEnd: (d) {
-          widget.automation.selectedEvent = event;
-          widget.onEventSelectionChanged();
-          widget.automation.sortEvents();
-          //update automation
-          setState(() {});
-        },
+    return Positioned(
+      left: isStart
+          ? 0
+          : (((event.eventTime.inMilliseconds * msPerSample) - startPosition) /
+                      (endPosition - startPosition)) *
+                  canvasSize -
+              widget.dragHandlesheight / 2 -
+              9,
+      child: GestureDetector(
+        onHorizontalDragUpdate: isStart
+            ? null
+            : (d) {
+                widget.automation.selectedEvent = event;
+                //get samples per pixel
+
+                setState(() {
+                  final ms = event.eventTime.inMilliseconds +
+                      (d.delta.dx * (samplesPerPixel / msPerSample)).round();
+                  event.eventTime = Duration(
+                      milliseconds: ms.clamp(
+                          0, widget.automation.duration.inMilliseconds));
+                });
+              },
+        onHorizontalDragEnd: isStart
+            ? null
+            : (d) {
+                widget.automation.selectedEvent = event;
+                widget.onEventSelectionChanged();
+                widget.automation.sortEvents();
+                //update automation
+                setState(() {});
+              },
         child: ClipPath(
           clipper: GuitarPickClipper(),
           child: ElevatedButton(
               onPressed: () {
-                widget.automation.selectedEvent = event;
+                if (!isStart) widget.automation.selectedEvent = event;
                 widget.onEventSelectionChanged();
+                widget.onEventTap(event);
                 setState(() {});
               },
               style: ElevatedButton.styleFrom(
@@ -218,6 +233,10 @@ class _PaintedWaveformState extends State<PaintedWaveform> {
       //time = (widget.currentSample / msPerSample) / 1000;
       //create automation event handles (TODO: move them in separate widget)
 
+      if (widget.showType == AutomationEventType.preset) {
+        automationEventButtons.add(_eventPointer(
+            widget.automation.initialEvent, msPerSample, samplesPerPixel));
+      }
       for (int i = 0; i < widget.automation.events.length; i++) {
         var element = widget.automation.events[i];
 
