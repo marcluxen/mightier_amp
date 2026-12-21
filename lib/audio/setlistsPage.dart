@@ -26,16 +26,16 @@ class _SetlistsState extends State<Setlists> {
 
   void createSetlist() {
     AlertDialogs.showInputDialog(context,
-        title: "New Setlist",
-        description: "Create new setlist",
+        title: "New Playlist",
+        description: "Create new playlist",
         cancelButton: "Cancel",
         confirmButton: "Create",
-        value: "New Setlist",
+        value: "New Playlist",
         validation: (name) {
           if (TrackData().findSetlist(name) != null) return false;
           return true;
         },
-        validationErrorMessage: "A setlist with this name already exists",
+        validationErrorMessage: "A playlist with this name already exists",
         confirmColor: Theme.of(context).hintColor,
         onConfirm: (name) {
           TrackData().addSetlist(name);
@@ -126,7 +126,7 @@ class _SetlistsState extends State<Setlists> {
   void renameSetlist(BuildContext context, Setlist setlist) {
     AlertDialogs.showInputDialog(context,
         title: "Rename",
-        description: "Enter setlist name:",
+        description: "Enter playlist name:",
         cancelButton: "Cancel",
         confirmButton: "Rename",
         value: setlist.name,
@@ -147,7 +147,7 @@ class _SetlistsState extends State<Setlists> {
   Widget build(BuildContext context) {
     var setlists = TrackData().setlists;
     if (TrackData().tracks.isEmpty) {
-      return const Center(child: Text("Add some tracks first!"));
+      return const Center(child: Text("Add some songs first!"));
     }
     return ListTileTheme(
       iconColor: Colors.white,
@@ -160,7 +160,7 @@ class _SetlistsState extends State<Setlists> {
                 contentPadding: EdgeInsets.only(
                     left: AppThemeConfig.dragHandlesWidth, right: 16),
                 title: Text(TrackData().allTracks.name),
-                subtitle: Text("${TrackData().allTracks.items.length} tracks"),
+                subtitle: Text("${TrackData().allTracks.items.length} songs"),
                 trailing: const Icon(Icons.keyboard_arrow_right),
                 onTap: () {
                   widget.onAllTracksSelect?.call();
@@ -211,7 +211,7 @@ class _SetlistsState extends State<Setlists> {
                                         const EdgeInsets.only(right: 0),
                                     title: Text(setlists[index].name),
                                     subtitle: Text(
-                                        "${setlists[index].items.length} tracks"),
+                                        "${setlists[index].items.length} songs"),
                                     trailing: PopupMenuButton(
                                       padding: EdgeInsets.zero,
                                       child: const Padding(

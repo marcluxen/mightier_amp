@@ -186,6 +186,7 @@ class _TracksPageState extends State<TracksPage>
       selected.remove(index);
       if (selected.isEmpty) multiselectMode = false;
     }
+    widget.multiSelectState?.call(multiselectMode, selected);
     setState(() {});
   }
 
@@ -212,7 +213,7 @@ class _TracksPageState extends State<TracksPage>
   void renameTrack(BuildContext context, JamTrack track) {
     AlertDialogs.showInputDialog(context,
         title: "Rename",
-        description: "Enter track name:",
+        description: "Enter song name:",
         cancelButton: "Cancel",
         confirmButton: "Rename",
         value: track.name,
@@ -230,7 +231,7 @@ class _TracksPageState extends State<TracksPage>
   }
 
   Widget? createTrailingWidget(BuildContext context, int index) {
-    if (multiselectMode) {
+    if (multiselectMode || widget.selectorOnly) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10),
         child: Icon(
@@ -491,7 +492,7 @@ class _TracksPageState extends State<TracksPage>
                   index: TrackData().tracks.isEmpty ? 0 : 1,
                   children: [
                     Center(
-                        child: Text("No Tracks",
+                        child: Text("No songs",
                             style: Theme.of(context).textTheme.bodyLarge)),
                     ListView.builder(
                       controller: scrollController,
@@ -507,15 +508,11 @@ class _TracksPageState extends State<TracksPage>
                         }
                         return InkWell(
                           onTap: () {
-                            if (multiselectMode) {
+                            if (multiselectMode || widget.selectorOnly) {
                               multiselectHandler(index);
                               return;
                             }
-                            if (widget.selectorOnly) {
-                              widget.onSelectedTrack?.call(track);
-                            } else {
-                              playTrack(track);
-                            }
+                            playTrack(track);
                           },
                           onDoubleTap: (multiselectMode || widget.selectorOnly)
                               ? null

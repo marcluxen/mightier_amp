@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -28,6 +29,8 @@ class SetlistPlayerState extends ChangeNotifier {
   int currentTrack = 0;
   Duration currentPosition = const Duration(seconds: 0);
   bool _autoAdvance = true;
+  bool _shuffle = false;
+  final Random _random = Random();
   bool _inPositionUpdateMode = false;
 
   bool _expanded = false;
@@ -58,6 +61,25 @@ class SetlistPlayerState extends ChangeNotifier {
   }
 
   AutomationController? get automation => _automation;
+
+  bool get shuffle => _shuffle;
+  void toggleShuffle() {
+    _shuffle = !_shuffle;
+    notifyListeners();
+  }
+
+  //random song of the list, never the one that just played
+  int _randomIndex() {
+    final count = setlist!.items.length;
+    if (count < 2) return 0;
+    int i = _random.nextInt(count - 1);
+    return i >= currentTrack ? i + 1 : i;
+  }
+
+  void skipSeconds(int seconds) {
+    setPosition(
+        (currentPosition + Duration(seconds: seconds)).inMilliseconds);
+  }
 
   bool get autoAdvance => _autoAdvance;
   set autoAdvance(bool val) {
@@ -147,9 +169,9 @@ class SetlistPlayerState extends ChangeNotifier {
 
   void next() async {
     if (setlist == null) return;
-    if (currentTrack < setlist!.items.length - 1) {
+    if (_shuffle || currentTrack < setlist!.items.length - 1) {
       await closeTrack();
-      currentTrack++;
+      currentTrack = _shuffle ? _randomIndex() : currentTrack + 1;
       await _openTrack(currentTrack);
       if (state == PlayerState.play) await play();
       notifyListeners();
@@ -209,8 +231,8 @@ class SetlistPlayerState extends ChangeNotifier {
 
     if (setlist == null) return;
     currentPosition = const Duration(milliseconds: 0);
-    if (currentTrack < setlist!.items.length - 1) {
-      currentTrack++;
+    if (_shuffle || currentTrack < setlist!.items.length - 1) {
+      currentTrack = _shuffle ? _randomIndex() : currentTrack + 1;
       await _openTrack(currentTrack);
       if (_autoAdvance) {
         await play();

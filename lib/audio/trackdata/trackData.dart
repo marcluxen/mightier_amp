@@ -33,7 +33,7 @@ class TrackData {
   List<JamTrack> get tracks => _tracksData;
 
   List<Setlist> _setlistsData = <Setlist>[];
-  final Setlist _allTracks = Setlist("All Tracks", []);
+  final Setlist _allTracks = Setlist("All Songs", []);
   List<Setlist> get setlistsFull => [_allTracks] + _setlistsData;
   Setlist get allTracks => _allTracks;
   List<Setlist> get setlists => _setlistsData;

@@ -54,7 +54,7 @@ class _JamTracksState extends State<JamTracks>
     cntrl = TabController(length: 2, vsync: this);
 
     cntrl.addListener(() {
-      if (cntrl.index == 0) setState(() {});
+      if (cntrl.index == 1) setState(() {});
     });
 
     PresetsStorage().waitLoading().then((value) {
@@ -103,15 +103,15 @@ class _JamTracksState extends State<JamTracks>
               return Column(
                 children: [
                   TabBar(
-                    tabs: const [Tab(text: "Setlists"), Tab(text: "Tracks")],
+                    tabs: const [Tab(text: "Songs"), Tab(text: "Playlists")],
                     controller: cntrl,
                   ),
                   Expanded(
                     child: TabBarView(
                       controller: cntrl,
                       children: [
-                        showSetlists(),
                         const TracksPage(),
+                        showSetlists(),
                       ],
                     ),
                   ),

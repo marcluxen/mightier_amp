@@ -265,7 +265,7 @@ class _SetlistPageState extends State<SetlistPage> {
                     ),
                     Center(
                       child: Text(
-                        "No Tracks",
+                        "No songs",
                         style: Theme.of(context).textTheme.bodyLarge,
                       ),
                     )

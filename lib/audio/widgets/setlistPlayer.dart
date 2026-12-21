@@ -59,7 +59,7 @@ class _SetlistPlayerState extends State<SetlistPlayer> {
       text: TextSpan(
           text: playerState.setlist?.items[playerState.currentTrack]
                   .trackReference?.name ??
-              "No Track"),
+              "No song"),
       speed: 20,
     );
   }
@@ -221,11 +221,7 @@ class _SetlistPlayerState extends State<SetlistPlayer> {
       ),
       IconButton(
         padding: padding,
-        onPressed: () {
-          playerState.setPosition(
-              (playerState.currentPosition + const Duration(seconds: -5))
-                  .inMilliseconds);
-        },
+        onPressed: () => playerState.skipSeconds(-5),
         iconSize: iconSize,
         icon: const Icon(
           Icons.fast_rewind,
@@ -247,11 +243,7 @@ class _SetlistPlayerState extends State<SetlistPlayer> {
       ),
       IconButton(
         padding: padding,
-        onPressed: () {
-          playerState.setPosition(
-              (playerState.currentPosition + const Duration(seconds: 5))
-                  .inMilliseconds);
-        },
+        onPressed: () => playerState.skipSeconds(5),
         iconSize: iconSize,
         icon: const Icon(
           Icons.fast_forward,
@@ -401,13 +393,22 @@ class SetlistMiniPlayerState extends State<SetlistMiniPlayer> {
       text: TextSpan(
           text: playerState.setlist?.items[playerState.currentTrack]
                   .trackReference?.name ??
-              "No Track"),
+              "No song"),
       speed: 20,
     );
   }
 
   List<Widget> createMiniTrackControls() {
+    const size = 30.0;
     return [
+      IconButton(
+        onPressed: playerState.previous,
+        icon: const Icon(Icons.skip_previous, color: Colors.white, size: size),
+      ),
+      IconButton(
+        onPressed: () => playerState.skipSeconds(-5),
+        icon: const Icon(Icons.fast_rewind, color: Colors.white, size: size),
+      ),
       IconButton(
         onPressed: playerState.playPause,
         icon: Icon(
@@ -415,17 +416,25 @@ class SetlistMiniPlayerState extends State<SetlistMiniPlayer> {
               ? Icons.pause
               : Icons.play_arrow,
           color: Colors.white,
-          size: 30,
+          size: size,
         ),
       ),
       IconButton(
+        onPressed: () => playerState.skipSeconds(5),
+        icon: const Icon(Icons.fast_forward, color: Colors.white, size: size),
+      ),
+      IconButton(
         onPressed: playerState.next,
-        icon: const Icon(
-          Icons.skip_next,
-          color: Colors.white,
-          size: 30,
+        icon: const Icon(Icons.skip_next, color: Colors.white, size: size),
+      ),
+      IconButton(
+        onPressed: playerState.toggleShuffle,
+        icon: Icon(
+          Icons.shuffle,
+          color: playerState.shuffle ? Colors.blue : Colors.white54,
+          size: size,
         ),
-      )
+      ),
     ];
   }
 
@@ -433,19 +442,26 @@ class SetlistMiniPlayerState extends State<SetlistMiniPlayer> {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.grey[850],
-      child: ListTile(
-        onTap: playerState.toggleExpanded,
-        leading: IconButton(
-          iconSize: 32,
-          onPressed: playerState.toggleExpanded,
-          icon: const Icon(Icons.keyboard_arrow_up),
-        ),
-        minLeadingWidth: 0,
-        title: createTitle(),
-        trailing: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: createMiniTrackControls()),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            onTap: playerState.toggleExpanded,
+            leading: IconButton(
+              iconSize: 32,
+              onPressed: playerState.toggleExpanded,
+              icon: const Icon(Icons.keyboard_arrow_up),
+            ),
+            minLeadingWidth: 0,
+            title: createTitle(),
+          ),
+          Row(
+            children: [
+              for (final control in createMiniTrackControls())
+                Expanded(child: control),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -26,7 +26,7 @@ class SelectTrackDialog {
             Expanded(
                 child: _multiselect
                     ? Text("${_selected.length} selected")
-                    : const Text('Select Track')),
+                    : const Text('Add songs')),
             if (_multiselect)
               ElevatedButton(
                 child: const Text("Add"),
