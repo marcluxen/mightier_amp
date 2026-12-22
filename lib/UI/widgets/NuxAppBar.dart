@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:mighty_plug_manager/appName.dart';
 import 'package:flutter/material.dart';
 import 'package:mighty_plug_manager/bluetooth/NuxDeviceControl.dart';
 import 'package:mighty_plug_manager/bluetooth/bleMidiHandler.dart';
@@ -250,7 +251,7 @@ class AppBarTitle extends StatelessWidget {
         if (value is String && value.trim() != "") {
           return FittedBox(fit: BoxFit.scaleDown, child: Text(value));
         }
-        return const Text("Mightier Amp");
+        return const Text(appName);
       },
       valueListenable: NuxDeviceControl.instance().presetNameNotifier,
     );

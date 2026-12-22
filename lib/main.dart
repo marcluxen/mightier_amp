@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:mighty_plug_manager/appName.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -63,7 +64,7 @@ class _AppState extends State<App> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Mightier Amp',
+      title: appName,
       theme: getTheme(),
       home: MainTabs(),
       scrollBehavior: const MaterialScrollBehavior().copyWith(

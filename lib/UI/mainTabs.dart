@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:mighty_plug_manager/appName.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mighty_plug_manager/UI/pages/drumsPage.dart';
@@ -114,7 +115,7 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
           AlertDialogs.showInfoDialog(context,
               title: "Bluetooth permissions required!",
               description:
-                  "Please, grant bluetooth scan and connect permissions. They are required for Mightier Amp to work.",
+                  "Please, grant bluetooth scan and connect permissions. They are required for $appName to work.",
               confirmButton: "OK");
           break;
       }
@@ -215,7 +216,7 @@ class MainTabsState extends State<MainTabs> with TickerProviderStateMixin {
   Future<bool> _willPopCallback() async {
     Completer<bool> confirmation = Completer<bool>();
     AlertDialogs.showConfirmDialog(context,
-        title: "Exit Mightier Amp?",
+        title: "Exit $appName?",
         cancelButton: "No",
         confirmButton: "Yes",
         confirmColor: Colors.red,
